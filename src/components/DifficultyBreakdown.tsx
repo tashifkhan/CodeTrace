@@ -10,13 +10,14 @@ export interface DifficultyRow {
 }
 
 /** One row per difficulty: name, bar, count and percentage. With totals the bar
- *  is progress through the platform's problems; without them it is the share of
- *  everything solved, and the caption says which. */
+ *  is progress through the platform's problems. If any total is missing, every
+ *  row shows its share of everything solved, so the bars stay comparable. The
+ *  caption says which. */
 export function DifficultyBreakdown({ rows, caption = true }: { rows: DifficultyRow[]; caption?: boolean }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { const t = setTimeout(() => setMounted(true), 16); return () => clearTimeout(t) }, [])
 
-  const hasTotals = rows.some((r) => (r.total ?? 0) > 0)
+  const hasTotals = rows.every((r) => (r.total ?? 0) > 0)
   const solvedSum = rows.reduce((n, r) => n + r.solved, 0)
 
   return (
