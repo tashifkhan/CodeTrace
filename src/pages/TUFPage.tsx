@@ -32,7 +32,7 @@ const HEATMAP_RANGES = [
 export function TUFPage() {
   const { username } = useParams({ from: '/tuf/$username' })
   const [heatmapRange, setHeatmapRange] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data: card, isLoading, error, refetch, isFetching: retrying } = useTUFDetail(username)
   const { data: heatmapData } = useTUFHeatmap(username, {

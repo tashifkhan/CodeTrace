@@ -36,7 +36,7 @@ function formatRank(value?: number | null) {
 export function HackerRankPage() {
   const { username } = useParams({ from: '/hackerrank/$username' })
   const [heatmapView, setHeatmapView] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data, isLoading, error, refetch, isFetching: retrying } = useHackerRankDetail(username)
   const { data: heatmapData } = useHackerRankHeatmap(username, {

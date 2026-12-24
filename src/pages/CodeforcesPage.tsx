@@ -29,7 +29,7 @@ const HEATMAP_MODES = [
 export function CodeforcesPage() {
   const { username } = useParams({ from: '/codeforces/$username' })
   const [heatmapMode, setHeatmapMode] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data, isLoading, error, refetch, isFetching: retrying } = useCodeforcesDetail(username)
 
