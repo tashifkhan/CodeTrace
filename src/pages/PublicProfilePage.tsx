@@ -29,17 +29,17 @@ export function PublicProfilePage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`@${profileUsername} — CodeTrace`} url={`https://codetrace.xyz/${profileUsername}`} />
+      <SeoHead title={`@${profileUsername}`} url={`https://codetrace.xyz/${profileUsername}`} />
       <ProfileState
         title={`Loading @${profileUsername}`}
-        description="Fetching saved account configuration."
+        description="reading saved accounts"
         variant="loading"
       />
     </>
   )
   if (error) return (
     <>
-      <SeoHead title={`@${profileUsername} — CodeTrace`} url={`https://codetrace.xyz/${profileUsername}`} />
+      <SeoHead title={`@${profileUsername}`} url={`https://codetrace.xyz/${profileUsername}`} />
       <ProfileState
         title="Profile failed to load"
         description={(error as Error).message}
@@ -58,7 +58,7 @@ export function PublicProfilePage() {
 
   return (
     <>
-      <SeoHead title={`${data.username} — CodeTrace`} description={`Unified developer profile for ${data.username} — coding stats across all platforms.`} url={`https://codetrace.xyz/${data.username}`} type="profile" />
+      <SeoHead title={data.username} description={`Unified developer profile for ${data.username}: coding stats across all platforms.`} url={`https://codetrace.xyz/${data.username}`} type="profile" />
       <ProfilePage usernames={configToUsernames(data.config)} owner={data} />
     </>
   )
@@ -67,7 +67,7 @@ export function PublicProfilePage() {
 function EmptyProfileState({ username, isOwner }: { username: string; isOwner: boolean }) {
   return (
     <>
-      <SeoHead title={`${username} — CodeTrace`} url={`https://codetrace.xyz/${username}`} />
+      <SeoHead title={username} url={`https://codetrace.xyz/${username}`} />
       <div className="flex min-h-screen flex-col px-4 py-10">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         <div className="term-window scanlines">
@@ -75,7 +75,7 @@ function EmptyProfileState({ username, isOwner }: { username: string; isOwner: b
             <span className="term-dot" style={{ background: 'var(--term-red)' }} />
             <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
             <span className="term-dot" style={{ background: 'var(--term-green)' }} />
-            <span className="ml-2 font-mono text-[11px] text-muted-foreground/80">~/{username} — empty</span>
+            <span className="ml-2 font-mono text-[11px] text-muted-foreground">~/{username}: empty</span>
           </div>
           <div className="crt-grid px-7 py-9">
             <p className="font-mono text-sm text-muted-foreground">
@@ -87,8 +87,8 @@ function EmptyProfileState({ username, isOwner }: { username: string; isOwner: b
             {isOwner ? (
               <>
                 <p className="mt-5 font-mono text-xs leading-relaxed text-muted-foreground">
-                  Your userid is claimed — now attach your platform ids to it.
-                  Save them on the account page and this URL goes live.
+                  Your userid is claimed. Add your platform ids on the account page
+                  and this URL goes live.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   <Button asChild className="rounded-md font-mono text-xs">
@@ -133,17 +133,17 @@ function ProfileState({
   const statusColor = isError ? 'text-[var(--term-red)]' : 'text-[var(--term-amber)]'
   const statusPrefix = isError ? 'error:' : 'status:'
   const command = isLoading ? 'fetch_profile' : isError ? 'cat profile.log' : 'status'
-  const windowLabel = isLoading ? '~/profile — loading' : isError ? '~/profile — error' : '~/profile'
+  const windowLabel = isLoading ? '~/profile: loading' : isError ? '~/profile: error' : '~/profile'
 
   return (
     <div className="flex min-h-screen flex-col px-4 py-10">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-        <div className="term-window scanlines rise-in">
+        <div className="term-window scanlines rise-in" role={isError ? 'alert' : 'status'}>
           <div className="term-bar">
             <span className="term-dot" style={{ background: 'var(--term-red)' }} />
             <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
             <span className="term-dot" style={{ background: 'var(--term-green)' }} />
-            <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground/80">{windowLabel}</span>
+            <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground">{windowLabel}</span>
           </div>
 
           <div className="crt-grid px-7 py-9">
@@ -171,15 +171,15 @@ function ProfileState({
                     }}
                   />
                 </div>
-                <p className="mt-2 font-mono text-[11px] text-muted-foreground/60">
-                  waiting for supabase response...
+                <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+                  This usually takes a second or two.
                 </p>
               </div>
             )}
 
             {isError && (
               <p className="mt-5 font-mono text-xs leading-relaxed text-muted-foreground">
-                The profile server returned an error. You can return to the dashboard or try refreshing this page.
+                The saved profile couldn't be read. Try again, or go back to the dashboard.
               </p>
             )}
 

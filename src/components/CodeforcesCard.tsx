@@ -5,25 +5,7 @@ import { RatingChart } from './RatingChart'
 import { LoadingCard } from './LoadingCard'
 import { ErrorBadge } from './ErrorBadge'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
-import { PLATFORM_ACCENT } from './platformMeta'
-
-const RANK_COLORS: Record<string, string> = {
-  'legendary grandmaster': '#ff0000',
-  'international grandmaster': '#ff3300',
-  'grandmaster': '#ff5500',
-  'international master': '#ff8800',
-  'master': '#ffaa00',
-  'candidate master': '#cc00cc',
-  'expert': '#5555ff',
-  'specialist': '#03a89e',
-  'pupil': '#77ff77',
-  'newbie': '#808080',
-}
-
-function rankColor(rank: string | null | undefined) {
-  if (!rank) return 'var(--color-muted)'
-  return RANK_COLORS[rank.toLowerCase()] ?? 'var(--color-muted)'
-}
+import { PLATFORM_ACCENT, codeforcesRankColor } from './platformMeta'
 
 interface Props {
   username: string
@@ -58,7 +40,7 @@ export function CodeforcesCard({ username }: Props) {
             {data.rank && (
               <span
                 className="rounded-full border px-2 py-0.5 text-[10px] font-mono"
-                style={{ color: rankColor(data.rank), borderColor: `color-mix(in srgb, ${rankColor(data.rank)} 30%, transparent)` }}
+                style={{ color: codeforcesRankColor(data.rank), borderColor: `color-mix(in srgb, ${codeforcesRankColor(data.rank)} 30%, transparent)` }}
               >
                 {data.rank}
               </span>

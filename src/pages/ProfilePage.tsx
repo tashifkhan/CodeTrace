@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useEffect, cloneElement } from 'react'
 import { SeoHead } from '@/components/SeoHead'
 import { useQueryStates, parseAsString } from 'nuqs'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ActivityCalendar, type Activity } from 'react-activity-calendar'
 import {
   LineChart, Line, XAxis, YAxis, Tooltip,
@@ -55,13 +55,13 @@ const CATEGORY_LABELS: Record<PlatformCategory, string> = {
 }
 
 const DIFFICULTY_TONES = {
-  easy: '#57c785',
-  medium: '#e2b93b',
-  hard: '#e25c5c',
+  easy: 'var(--difficulty-easy)',
+  medium: 'var(--difficulty-medium)',
+  hard: 'var(--difficulty-hard)',
 } as const
 
 // Grayscale-to-indigo tones for the language distribution band.
-const LANG_TONES = ['#e6e6ea', '#9aa0c7', '#7c83ff', '#5a5f9e', '#41456f', '#2e3050']
+const LANG_TONES = ['#e6e6ea', '#9aa0c7', '#7c83ff', '#5a5f9e', '#4a4f80', '#6f7480']
 
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
@@ -148,7 +148,7 @@ function SectionHead({ n, title, note }: { n: string; title: string; note?: stri
       </h2>
       <span className="ascii-rule" />
       {note && (
-        <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground/60 md:block">
+        <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground md:block">
           {'// '}{note}
         </span>
       )}
@@ -172,11 +172,11 @@ function Figure({ value, label, sub, accent }: {
       >
         {typeof value === 'number' ? value.toLocaleString() : value}
       </p>
-      <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+      <p className="mt-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </p>
       {sub && (
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground/50">{sub}</p>
+        <p className="mt-1 font-mono text-[11px] text-muted-foreground">{sub}</p>
       )}
     </div>
   )
@@ -184,7 +184,7 @@ function Figure({ value, label, sub, accent }: {
 
 function MicroLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground/70">
+    <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
       <span className="text-[var(--term-green)]">&gt; </span>{children}
     </p>
   )
@@ -218,6 +218,13 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
     () => cards.map((c) => [c.platform, c.username] as [Platform, string]),
     [cards],
   )
+
+  const queryClient = useQueryClient()
+  const failed = cards.filter((c) => c.isError && !c.card)
+  const allFailed = !isLoading && cards.length > 0 && loaded.length === 0
+  const retryFailed = () => failed.forEach((c) => {
+    void queryClient.refetchQueries({ queryKey: ['card', c.platform, c.username] })
+  })
 
   // ── Split the two worlds up front ────────────────────────────
   // Development (GitHub) reports *commits* under `stats.totalSolved`. Those are
@@ -570,14 +577,14 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
   if (activeCount === 0) {
     return (
       <>
-        <SeoHead title="Profile — CodeTrace" url="https://codetrace.xyz/profile" />
+        <SeoHead title="Profile" url="https://codetrace.xyz/profile" />
         <div className="fade-in flex min-h-[60vh] items-center justify-center px-5">
         <div className="term-window scanlines w-full max-w-md">
           <div className="term-bar">
             <span className="term-dot" style={{ background: 'var(--term-red)' }} />
             <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
             <span className="term-dot" style={{ background: 'var(--term-green)' }} />
-            <span className="ml-2 font-mono text-[11px] text-muted-foreground/80">~/profile — error</span>
+            <span className="ml-2 font-mono text-[11px] text-muted-foreground">~/profile: error</span>
           </div>
           <div className="crt-grid px-7 py-9 text-center">
             <p className="glow-text font-pixel text-5xl text-primary">404</p>
@@ -597,24 +604,24 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
   return (
     <>
       <SeoHead
-        title={`${profileName} — CodeTrace`}
-        description={`Unified developer profile for ${profileName} — coding stats across GitHub, LeetCode, Codeforces, and more.`}
+        title={profileName}
+        description={`Unified developer profile for ${profileName}: coding stats across GitHub, LeetCode, Codeforces, and more.`}
         url="https://codetrace.xyz/profile"
         type="profile"
       />
-      <div className="fade-in px-5 py-10 md:px-8 md:py-14">
+      <div className="fade-in px-5 pb-24 pt-8 md:px-8 md:pb-14 md:pt-12">
       <div className="mx-auto max-w-4xl">
 
         {/* ── Top bar ───────────────────────────────────────── */}
-        <nav className="mb-10 flex items-center justify-between font-mono text-[11px]">
+        <nav className="mb-6 flex items-center justify-between font-mono text-[11px]">
           <Link
             to="/app"
             search={(prev) => prev}
-            className="prompt inline-flex items-center uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-primary"
+            className="prompt inline-flex items-center uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-primary"
           >
             cd ../results
           </Link>
-          <span className="uppercase tracking-[0.2em] text-muted-foreground/60">
+          <span className="hidden uppercase tracking-[0.12em] text-muted-foreground sm:inline">
             {owner ? `@${owner.username}` : 'codetrace · unified_profile'}
           </span>
         </nav>
@@ -625,7 +632,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
             <span className="term-dot" style={{ background: 'var(--term-red)' }} />
             <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
             <span className="term-dot" style={{ background: 'var(--term-green)' }} />
-            <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground/80">
+            <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground">
               ~/profile/{profileName.toLowerCase().replace(/\s+/g, '-')}
             </span>
           </div>
@@ -659,13 +666,13 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                       className="size-1.5 rounded-full"
                       style={{ background: PLATFORM_COLORS[platform] }}
                     />
-                    <span className="text-muted-foreground/45">origin/</span>{platform}
+                    <span className="text-muted-foreground/80">origin/</span>{platform}
                     <span className="text-muted-foreground/35">·</span>@{username}
                   </PlatformLink>
                 ))}
               </div>
             </div>
-            <Avatar className="size-20 rounded-lg border border-border/80 md:size-24">
+            <Avatar className="size-20 rounded-lg after:rounded-lg border border-border/80 md:size-24">
               <AvatarImage src={profileAvatar} className="rounded-lg" />
               <AvatarFallback className="rounded-lg font-pixel text-2xl">
                 {profileName.charAt(0).toUpperCase()}
@@ -674,8 +681,27 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
           </div>
         </header>
 
+        {/* ── Accounts that didn't load ─────────────────────── */}
+        {failed.length > 0 && (
+          <div role="alert" className="tile mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                {allFailed ? "None of these accounts loaded" : "Some accounts didn't load, so totals leave them out"}
+              </p>
+              <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
+                {failed.map((c) => (
+                  <li key={`${c.platform}-${c.username}`} className="[overflow-wrap:anywhere]">
+                    <span className="text-foreground">{PLATFORM_LABELS[c.platform]}</span> @{c.username}: {c.error?.message ?? 'no response'}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button size="sm" variant="outline" onClick={retryFailed} className="font-mono text-xs">Try again</Button>
+          </div>
+        )}
+
         {/* ── Ledger: headline figures in labelled clusters ─── */}
-        {isLoading && loaded.length === 0 ? (
+        {allFailed ? null : isLoading && loaded.length === 0 ? (
           <div className="mt-12 border-y border-border/60 py-10">
             <Skeleton className="h-24 w-full" />
           </div>
@@ -702,8 +728,8 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               ))}
             </div>
             {devCards.length > 0 && codingCards.length > 0 && (
-              <p className="mt-3 font-mono text-[10px] tracking-wide text-muted-foreground/50">
-                Commits and pull requests are engineering output — never mixed into problems solved.
+              <p className="mt-3 font-mono text-[11px] tracking-wide text-muted-foreground">
+                Commits and pull requests are counted separately from problems solved.
               </p>
             )}
           </>
@@ -711,7 +737,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
         {/* ── Problem solving ───────────────────────────────── */}
         {codingCards.length > 0 && (
-          <section className="rise-in mt-20" style={{ animationDelay: '120ms' }}>
+          <section className="rise-in mt-16" style={{ animationDelay: '120ms' }}>
             <SectionHead n={nextSection()} title="problem solving" note="coding platforms only" />
 
             <div className={cn(
@@ -728,7 +754,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                         <p className="font-pixel text-3xl leading-none text-foreground">
                           {byCategory[cat].toLocaleString()}
                         </p>
-                        <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+                        <p className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                           {CATEGORY_LABELS[cat]}
                         </p>
                       </div>
@@ -739,7 +765,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                 {difficultyTotal > 0 && (
                   <div>
                     <MicroLabel>Difficulty</MicroLabel>
-                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
                       {(['easy', 'medium', 'hard'] as const).map((d) => (
                         difficulty[d] > 0 && (
                           <div
@@ -757,7 +783,8 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                         <span key={d} className="inline-flex items-center gap-2 text-muted-foreground">
                           <span className="size-1.5 rounded-full" style={{ background: DIFFICULTY_TONES[d] }} />
                           <span className="capitalize">{d}</span>
-                          <span className="text-foreground">{difficulty[d]}</span>
+                          <span className="tnum text-foreground">{difficulty[d].toLocaleString()}</span>
+                          <span className="tnum">{Math.round((difficulty[d] / difficultyTotal) * 100)}%</span>
                         </span>
                       ))}
                     </div>
@@ -820,7 +847,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                     <span key={t.topic}>
                       <span className="whitespace-nowrap">
                         <span className="text-sm text-foreground/85">{t.topic}</span>
-                        <span className="ml-1.5 font-mono text-[11px] text-primary">{t.count}</span>
+                        <span className="ml-1.5 font-mono text-[11px] text-primary">{t.count.toLocaleString()}</span>
                       </span>
                       {/* the space provides a wrap opportunity between topics */}
                       {i < topics.length - 1 && (
@@ -836,13 +863,13 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
         {/* ── Contests & ratings ────────────────────────────── */}
         {contestRows.length > 0 && (
-          <section className="rise-in mt-20" style={{ animationDelay: '160ms' }}>
+          <section className="rise-in mt-16" style={{ animationDelay: '160ms' }}>
             <SectionHead n={nextSection()} title="contests & ratings" />
             <div className="divide-y divide-border/50">
               {contestRows.map((row) => (
                 <div key={`${row.platform}-${row.username}`} className="py-7 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-                    <div className="flex items-center gap-3.5">
+                  <div className="flex items-start justify-between gap-x-6 sm:items-end">
+                    <div className="flex min-w-0 items-center gap-3.5">
                       <span
                         className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70"
                       >
@@ -864,15 +891,15 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                         <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                           {[
                             row.rank,
-                            row.count > 0 ? `${row.count} contest${row.count === 1 ? '' : 's'}` : null,
-                            row.max != null ? `max ${Math.round(row.max)}` : null,
+                            row.count > 0 ? `${row.count.toLocaleString()} contest${row.count === 1 ? '' : 's'}` : null,
+                            row.max != null ? `peak ${Math.round(row.max).toLocaleString()}` : null,
                             row.globalRanking != null ? `#${row.globalRanking.toLocaleString()} global` : null,
                           ].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                     </div>
-                    <p className="font-pixel text-4xl leading-none text-foreground">
-                      {row.rating != null ? Math.round(row.rating) : '—'}
+                    <p className="shrink-0 font-pixel text-3xl leading-none text-foreground sm:text-4xl">
+                      {row.rating != null ? Math.round(row.rating).toLocaleString() : 'n/a'}
                     </p>
                   </div>
 
@@ -924,7 +951,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
         {/* ── Platform index (dot leaders) ───────────────────── */}
         {loaded.length > 0 && (
-          <section className="rise-in mt-20" style={{ animationDelay: '200ms' }}>
+          <section className="rise-in mt-16" style={{ animationDelay: '200ms' }}>
             <SectionHead n={nextSection()} title="platform index" note="click through for detail" />
             <div className="divide-y divide-border/40">
               {loaded.map((c) => {
@@ -946,7 +973,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                   <PlatformLink key={`${c.platform}-${c.username}`} platform={c.platform} username={c.username} className="group block">
                     <div className="flex items-center py-4">
                       <span
-                        className="mr-3 size-1.5 shrink-0 rounded-full"
+                        className="mr-3 size-2 shrink-0 rounded-full"
                         style={{ background: PLATFORM_COLORS[c.platform] }}
                       />
                       <span className="text-sm font-medium text-foreground transition-colors group-hover:text-primary">
@@ -955,14 +982,14 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                       {multiPlatforms.has(c.platform) && (
                         <span className="ml-2 font-mono text-[11px] text-muted-foreground">{c.username}</span>
                       )}
-                      <span className="ml-3 hidden truncate font-mono text-[10px] text-muted-foreground/70 sm:inline">
+                      <span className="ml-3 hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
                         {subParts.join(' · ')}
                       </span>
                       <span className="dot-leader" />
                       <span className="font-pixel text-2xl leading-none text-foreground">
                         {value.toLocaleString()}
                       </span>
-                      <span className="ml-2 w-14 font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+                      <span className="ml-2 w-14 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                         {metric}
                       </span>
                     </div>
@@ -975,15 +1002,15 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
         {/* ── Engineering (GitHub) — kept apart from problems ── */}
         {devStats && (
-          <section className="rise-in mt-20" style={{ animationDelay: '240ms' }}>
-            <SectionHead n={nextSection()} title="engineering" note="github — counted apart" />
+          <section className="rise-in mt-16" style={{ animationDelay: '240ms' }}>
+            <SectionHead n={nextSection()} title="engineering" note="github only" />
 
             <div className="flex flex-wrap gap-x-14 gap-y-8">
               {([
                 { label: 'commits', value: devStats.commits },
                 {
                   label: 'pull requests', value: devStats.prs,
-                  sub: devStats.prsMerged > 0 ? `${devStats.prsMerged} merged` : undefined,
+                  sub: devStats.prsMerged > 0 ? `${devStats.prsMerged.toLocaleString()} merged` : undefined,
                 },
                 { label: 'stars earned', value: devStats.stars },
                 { label: 'organisations', value: devStats.orgs },
@@ -995,7 +1022,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
             {devStats.languages.length > 0 && (
               <div className="mt-12">
                 <MicroLabel>Languages</MicroLabel>
-                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
                   {devStats.languages.map((lang, i) => (
                     <div
                       key={lang.topic}
@@ -1025,7 +1052,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
         {/* ── Honours ───────────────────────────────────────── */}
         {badgePlatforms.length > 0 && (
-          <section className="rise-in mt-20" style={{ animationDelay: '280ms' }}>
+          <section className="rise-in mt-16" style={{ animationDelay: '280ms' }}>
             <SectionHead
               n={nextSection()}
               title="honours"
@@ -1034,7 +1061,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
             <div className="space-y-8">
               {badgePlatforms.map((c) => (
                 <div key={`${c.platform}-${c.username}`}>
-                  <p className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground/70">
+                  <p className="mb-3 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
                     <PlatformIcon platform={c.platform} className="size-3" />
                     {PLATFORM_LABELS[c.platform]}
                     {multiPlatforms.has(c.platform) && (
@@ -1048,18 +1075,23 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                         <span
                           key={b.id ?? i}
                           title={b.name ?? undefined}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 font-mono text-[10px] text-muted-foreground"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 font-mono text-[11px] text-muted-foreground"
                         >
                           {b.icon ? (
-                            <img src={b.icon} alt="" className="size-3.5 object-contain" />
+                            <img
+                              src={b.icon.startsWith('/') && c.platform === 'leetcode' ? `https://leetcode.com${b.icon}` : b.icon}
+                              alt=""
+                              className="size-4 object-contain"
+                              onError={(e) => { e.currentTarget.style.display = 'none' }}
+                            />
                           ) : (
                             <Award className="size-3 text-primary/70" />
                           )}
-                          <span className="max-w-[110px] truncate">{b.name}</span>
+                          <span className="max-w-[180px] truncate">{b.name}</span>
                         </span>
                       ))}
                       {c.badges.list.length > 10 && (
-                        <span className="px-2 py-1.5 font-mono text-[10px] text-muted-foreground/60">
+                        <span className="px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
                           +{c.badges.list.length - 10} more
                         </span>
                       )}
@@ -1069,7 +1101,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                       <p className="text-sm text-muted-foreground">
                         {c.badges.active.name}
                         {c.badges.active.level && (
-                          <span className="ml-2 font-mono text-[10px] opacity-60">{c.badges.active.level}</span>
+                          <span className="ml-2 font-mono text-[11px] opacity-60">{c.badges.active.level}</span>
                         )}
                       </p>
                     )
@@ -1081,7 +1113,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
         )}
 
         {/* ── A year of activity ────────────────────────────── */}
-        <section className="rise-in mt-20 pb-6" style={{ animationDelay: '320ms' }}>
+        {!allFailed && <section className="rise-in mt-16 pb-6" style={{ animationDelay: '320ms' }}>
           <SectionHead
             n={nextSection()}
             title="activity"
@@ -1091,7 +1123,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
           {/* Source + window controls */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
             {devCards.length > 0 && codingCards.length > 0 ? (
-              <div className="flex gap-5 font-mono text-[10px] uppercase tracking-[0.18em]">
+              <div role="group" aria-label="Activity source" className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em]">
                 {([
                   ['all', 'combined'],
                   ['coding', 'problem solving'],
@@ -1099,12 +1131,14 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                 ] as const).map(([key, label]) => (
                   <button
                     key={key}
+                    type="button"
+                    aria-pressed={heatSource === key}
                     onClick={() => setHeatSource(key)}
                     className={cn(
-                      'border-b pb-1 transition-colors',
+                      'border-b py-1.5 transition-colors',
                       heatSource === key
                         ? 'border-primary text-primary'
-                        : 'border-transparent text-muted-foreground/60 hover:text-foreground',
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {label}
@@ -1114,27 +1148,31 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
             ) : <span />}
 
             {heatmapYears.length > 0 && (
-              <div className="flex flex-wrap gap-4 font-mono text-[10px] uppercase tracking-[0.18em]">
+              <div role="group" aria-label="Time window" className="flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-[11px] uppercase tracking-[0.04em]">
                 <button
+                  type="button"
+                  aria-pressed={heatRange === 'last365'}
                   onClick={() => setHeatRange('last365')}
                   className={cn(
-                    'border-b pb-1 transition-colors',
+                    'border-b py-1.5 transition-colors',
                     heatRange === 'last365'
                       ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground/60 hover:text-foreground',
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Last 365
+                  Last 365 days
                 </button>
                 {heatmapYears.map((y) => (
                   <button
                     key={y}
+                    type="button"
+                    aria-pressed={heatRange === y}
                     onClick={() => setHeatRange(y)}
                     className={cn(
-                      'border-b pb-1 transition-colors',
+                      'border-b py-1.5 transition-colors',
                       heatRange === y
                         ? 'border-primary text-primary'
-                        : 'border-transparent text-muted-foreground/60 hover:text-foreground',
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {y}
@@ -1152,7 +1190,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                 <span key={`${c.platform}-${c.username}`} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                   <PlatformIcon platform={c.platform} className="size-3" />
                   {multiPlatforms.has(c.platform) && (
-                    <span className="text-[9px] opacity-70">{c.username}</span>
+                    <span className="text-[10px] opacity-70">{c.username}</span>
                   )}
                   {c.heatmap.currentStreak > 0 && (
                     <>
@@ -1160,7 +1198,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                       <span className="text-foreground">{c.heatmap.currentStreak}d</span>
                     </>
                   )}
-                  <span className="text-muted-foreground/50">best {c.heatmap.longestStreak}d</span>
+                  <span className="text-muted-foreground">best {c.heatmap.longestStreak}d</span>
                 </span>
               ))}
           </div>
@@ -1244,11 +1282,11 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               )
             })()}
           </div>
-        </section>
+        </section>}
 
         {/* ── Colophon + common footer ──────────────────────── */}
         <div className="mt-16 border-t border-border/50 pt-6">
-          <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground/40">
+          <p className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground">
             <span className="text-[var(--term-green)]">$</span> compiled --source codetrace --from {loaded.length} platform{loaded.length !== 1 ? 's' : ''}
             <span className="caret" />
           </p>
