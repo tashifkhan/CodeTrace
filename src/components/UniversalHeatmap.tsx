@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { addDays, daysBetween, formatDay, todayIso, weekday } from '@/lib/calendar';
+import { useTouchDismiss } from '@/hooks/useTouchDismiss';
 import { cn } from '@/lib/utils';
 import type { GitHubContributions, LeetCodeHeatmapData, HackerRankHeatmapData } from '../types/api';
 
@@ -26,14 +28,21 @@ const DAYS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
 const LEVELS = [0, 1, 2, 3, 4].map((level) => `var(--heat-${level})`);
 
-// Local YYYY-MM-DD — avoids the UTC shift that `toISOString()` introduces for
-// non-UTC timezones (which silently misaligns every calendar lookup by a day).
-function ymd(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+interface Day {
+  date: string;
+  count: number;
 }
+
+interface Selection extends Day {
+  by: 'pointer' | 'touch' | 'keyboard';
+  /** Tooltip position inside the wrapper. */
+  x: number;
+  y: number;
+  /** Cell to outline, when no pointer is sitting on it. */
+  cell?: { left: number; top: number; size: number };
+}
+
+const KEY_STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
 
 function levelFor(count: number, max: number): number {
   if (count <= 0) return 0;
@@ -66,14 +75,15 @@ export function UniversalHeatmap({
 
   const [selectedYear, setSelectedYear] = useState<string>(availableYears[0] ?? 'Current');
 
-  // One tooltip follows the pointer. The grid is memoized below, so moving the
-  // pointer doesn't redraw ~370 cells.
+  // One tooltip shows the selected day. The grid is memoized below, so moving
+  // the selection doesn't redraw ~370 cells.
   const gridWrapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [hovered, setHovered] = useState<{ date: string; count: number; x: number; y: number } | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  useTouchDismiss(gridWrapRef, selected?.by === 'touch', setSelected);
 
-  const { weeks, maxCount, computedTotal, computedActive, computedStreak } = useMemo(() => {
-    let finalWeeks: { date: string; count: number }[][] = [];
+  const { weeks, days, maxCount, computedTotal, computedActive, computedStreak } = useMemo(() => {
+    let finalWeeks: (Day | null)[][] = [];
     let active = 0;
     let currentStreak = 0;
     let maxStreak = 0;
@@ -85,34 +95,19 @@ export function UniversalHeatmap({
       if (yearData?.data?.user?.contributionsCollection?.contributionCalendar?.weeks) {
         finalWeeks = yearData.data.user.contributionsCollection.contributionCalendar.weeks.map(
           w => {
-            const days: ({ date: string; count: number } | null)[] = new Array(7).fill(null);
+            const days: (Day | null)[] = new Array(7).fill(null);
             w.contributionDays.forEach(d => {
-              const [y, m, day] = d.date.split('-');
-              const dateObj = new Date(Number(y), Number(m) - 1, Number(day));
-              const dayIndex = dateObj.getDay();
-              days[dayIndex] = { date: d.date, count: d.contributionCount };
+              days[weekday(d.date)] = { date: d.date, count: d.contributionCount };
             });
-            return days as { date: string; count: number }[];
+            return days;
           }
         );
       }
     } else {
       // Build an aligned week grid for the provided range, falling back
       // to the trailing year when no explicit range is available.
-      const rangeStart = startDate ? new Date(`${startDate}T00:00:00`) : new Date();
-      const rangeEnd = endDate ? new Date(`${endDate}T00:00:00`) : new Date();
-      rangeStart.setHours(0, 0, 0, 0);
-      rangeEnd.setHours(0, 0, 0, 0);
-
-      if (!startDate || !endDate) {
-        rangeStart.setDate(rangeEnd.getDate() - (51 * 7 + 6));
-      }
-
-      const startSunday = new Date(rangeStart);
-      startSunday.setDate(rangeStart.getDate() - rangeStart.getDay());
-
-      const endSaturday = new Date(rangeEnd);
-      endSaturday.setDate(rangeEnd.getDate() + (6 - rangeEnd.getDay()));
+      const rangeEnd = endDate || todayIso();
+      const rangeStart = startDate && endDate ? startDate : addDays(rangeEnd, -(51 * 7 + 6));
 
       // If we have leetcode/hackerrank heatmap data, construct a calendar record
       let lookupCalendar = calendar ?? {};
@@ -124,20 +119,23 @@ export function UniversalHeatmap({
         for (const day of hackerrankHeatmap.dailyContributions) lookupCalendar[day.date] = day.count;
       }
 
-      const days: { date: string; count: number }[] = [];
-      for (let d = new Date(startSunday); d <= endSaturday; d.setDate(d.getDate() + 1)) {
-        const ts = String(Math.floor(d.getTime() / 1000));
-        const dateStr = ymd(d);
-        const count = lookupCalendar[ts] ?? lookupCalendar[dateStr] ?? 0;
-        days.push({ date: dateStr, count });
-      }
+      // Whole weeks, with blanks where the first and last week leave the range.
+      const days = daysBetween(
+        addDays(rangeStart, -weekday(rangeStart)),
+        addDays(rangeEnd, 6 - weekday(rangeEnd)),
+      ).map((date) => {
+        if (date < rangeStart || date > rangeEnd) return null;
+        // Some calendars are keyed by the UTC midnight timestamp instead.
+        const count = lookupCalendar[date] ?? lookupCalendar[String(Date.parse(date) / 1000)] ?? 0;
+        return { date, count };
+      });
 
       for (let w = 0; w < Math.ceil(days.length / 7); w++) {
         finalWeeks.push(days.slice(w * 7, w * 7 + 7));
       }
     }
 
-    const allDays = finalWeeks.flat().filter(Boolean);
+    const allDays = finalWeeks.flat().filter((day) => day !== null);
     allDays.forEach(d => {
       total += d.count;
       if (d.count > 0) {
@@ -152,6 +150,7 @@ export function UniversalHeatmap({
 
     return {
       weeks: finalWeeks,
+      days: allDays,
       maxCount,
       computedTotal: total,
       computedActive: active,
@@ -235,13 +234,65 @@ export function UniversalHeatmap({
     );
   }, [weeks, maxCount]);
 
+  const unitFor = (count: number) => (count === 1 ? label.replace(/s$/, '') : label);
+
+  // Keep the tooltip inside the section at both edges.
+  const clampX = (x: number, width: number) => Math.min(Math.max(x, 80), width - 80);
+
+  const selectCell = (day: Day, by: 'touch' | 'keyboard') => {
+    const wrap = gridWrapRef.current?.getBoundingClientRect();
+    const cell = scrollRef.current?.querySelector(`[data-date="${day.date}"]`)?.getBoundingClientRect();
+    if (!wrap || !cell) return;
+    const left = cell.left - wrap.left, top = cell.top - wrap.top;
+    setSelected({
+      date: day.date, count: day.count, by,
+      x: clampX(left + cell.width / 2, wrap.width), y: top,
+      cell: { left, top, size: cell.width },
+    });
+  };
+
   const trackPointer = (e: React.PointerEvent) => {
     const { date, count } = (e.target as HTMLElement).dataset;
-    const rect = gridWrapRef.current?.getBoundingClientRect();
-    if (!date || !rect) return setHovered(null);
-    // Keep the tooltip inside the section at both edges.
-    const x = Math.min(Math.max(e.clientX - rect.left, 80), rect.width - 80);
-    setHovered({ date, count: Number(count), x, y: e.clientY - rect.top });
+    const wrap = gridWrapRef.current?.getBoundingClientRect();
+    if (!date || !wrap) return setSelected(null);
+    if (e.pointerType === 'touch') return selectCell({ date, count: Number(count) }, 'touch');
+    setSelected({
+      date, count: Number(count), by: 'pointer',
+      x: clampX(e.clientX - wrap.left, wrap.width), y: e.clientY - wrap.top,
+    });
+  };
+
+  // Up and down move a day, left and right a week.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') return setSelected(null);
+    const step = KEY_STEPS[e.key];
+    if ((!step && e.key !== 'Home' && e.key !== 'End') || days.length === 0) return;
+    e.preventDefault();
+
+    const from = selected ? days.findIndex((day) => day.date === selected.date) : -1;
+    let next = from + (step ?? 0);
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = days.length - 1;
+    // The first press lands on the latest active day.
+    else if (from < 0) next = Math.max(days.findLastIndex((day) => day.count > 0), 0);
+    const day = days[next];
+    if (!day) return;
+
+    const scroller = scrollRef.current;
+    const cell = scroller?.querySelector<HTMLElement>(`[data-date="${day.date}"]`);
+    if (scroller && cell) {
+      const view = scroller.getBoundingClientRect(), box = cell.getBoundingClientRect();
+      if (box.left < view.left || box.right > view.right) {
+        scroller.scrollLeft += box.left - view.left - view.width / 2;
+      }
+    }
+    selectCell(day, 'keyboard');
+  };
+
+  // A keyboard selection survives scrolling, so its outline follows the cell.
+  const onScroll = () => {
+    if (selected?.by === 'keyboard') selectCell(selected, 'keyboard');
+    else setSelected(null);
   };
 
   const facts = [
@@ -293,14 +344,17 @@ export function UniversalHeatmap({
       <div ref={gridWrapRef} className="relative">
         <div
           ref={scrollRef}
-          role="group"
+          // "application" makes screen readers pass the arrow keys through.
+          role="application"
           tabIndex={0}
-          aria-label={`Activity calendar: ${total.toLocaleString()} ${label} in ${visiblePeriod}, ${facts.join(', ')}`}
+          aria-label={`Activity calendar: ${total.toLocaleString()} ${label} in ${visiblePeriod}, ${facts.join(', ')}. Use the arrow keys to read each day.`}
           className="-m-1 overflow-x-auto p-1"
           onPointerMove={trackPointer}
           onPointerDown={trackPointer}
-          onPointerLeave={() => setHovered(null)}
-          onScroll={() => setHovered(null)}
+          onPointerLeave={(e) => { if (e.pointerType !== 'touch') setSelected(null); }}
+          onScroll={onScroll}
+          onKeyDown={onKeyDown}
+          onBlur={() => setSelected(null)}
         >
           {grid}
         </div>
@@ -313,21 +367,30 @@ export function UniversalHeatmap({
           <span>More</span>
         </div>
 
-        {hovered && (
+        {/* Always present, so screen readers announce each change. Pointer moves stay silent. */}
+        <p role="status" className="sr-only">
+          {selected?.by === 'keyboard'
+            && `${formatDay(selected.date)}: ${selected.count.toLocaleString()} ${unitFor(selected.count)}`}
+        </p>
+
+        {selected?.cell && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute rounded-[3px] outline outline-2 outline-foreground"
+            style={{ left: selected.cell.left, top: selected.cell.top, width: selected.cell.size, height: selected.cell.size }}
+          />
+        )}
+
+        {selected && (
           <div
+            aria-hidden
             className="pointer-events-none absolute z-50 min-w-[150px] -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-popover px-3 py-2 shadow-xl shadow-black/50"
-            style={{ left: hovered.x, top: hovered.y - 10 }}
+            style={{ left: selected.x, top: selected.y - 10 }}
           >
-            <p className="text-[11px] text-muted-foreground">
-              {new Date(`${hovered.date}T00:00:00`).toLocaleDateString(undefined, {
-                weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
-              })}
-            </p>
+            <p className="text-[11px] text-muted-foreground">{formatDay(selected.date)}</p>
             <p className="font-mono text-sm text-foreground">
-              {hovered.count.toLocaleString()}{' '}
-              <span className="text-[11px] text-muted-foreground">
-                {hovered.count === 1 ? label.replace(/s$/, '') : label}
-              </span>
+              {selected.count.toLocaleString()}{' '}
+              <span className="text-[11px] text-muted-foreground">{unitFor(selected.count)}</span>
             </p>
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { RatingPoint } from '../types/api';
 import { useElementWidth } from '@/hooks/useElementWidth';
+import { useTouchDismiss } from '@/hooks/useTouchDismiss';
 import { formatDisplayDate } from '@/lib/utils';
 import { RatingDelta } from './RatingDelta';
 
@@ -21,13 +22,17 @@ function ticksWithin(lo: number, hi: number, count: number) {
   return ticks;
 }
 
+const dateOf = (p: RatingPoint) => p.date ?? p.ratingUpdateTimeSeconds;
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), Math.max(lo, hi));
 
 /** Rating over contests, evenly spaced. Hover, tap or use the arrow keys to
  *  read a single contest. */
 export function RatingChart({ history, height = 72, color = 'var(--platform-codeforces)' }: Props) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const [active, setActive] = useState<number | null>(null);
+  const [selected, setSelected] = useState<{ index: number; touch: boolean } | null>(null);
+  const active = selected?.index ?? null;
+  useTouchDismiss(ref, selected?.touch ?? false, setSelected);
 
   const compact = height < 100;
   const left = 40, right = 10, top = compact ? 6 : 20, bottom = compact ? 6 : 24;
@@ -58,17 +63,18 @@ export function RatingChart({ history, height = 72, color = 'var(--platform-code
   const last = history.length - 1;
   const point = active == null ? null : history[active];
 
-  const moveTo = (clientX: number, el: Element) => {
-    const px = clientX - el.getBoundingClientRect().left;
-    setActive(clamp(Math.round(((px - left) / (width - left - right)) * last), 0, last));
+  const followPointer = (e: React.PointerEvent) => {
+    const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const index = clamp(Math.round(((px - left) / (width - left - right)) * last), 0, last);
+    setSelected({ index, touch: e.pointerType === 'touch' });
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (e.key === 'Escape') setActive(null);
+    if (e.key === 'Escape') setSelected(null);
     if (!step) return;
     e.preventDefault();
-    setActive((i) => clamp((i ?? last) + step, 0, last));
+    setSelected((s) => ({ index: clamp((s?.index ?? last) + step, 0, last), touch: false }));
   };
 
   return (
@@ -81,11 +87,11 @@ export function RatingChart({ history, height = 72, color = 'var(--platform-code
           tabIndex={0}
           aria-label={`Rating over ${history.length} contests. Now ${history[last].newRating}, peak ${chart.max}.`}
           className="block touch-pan-y"
-          onPointerMove={(e) => moveTo(e.clientX, e.currentTarget)}
-          onPointerDown={(e) => moveTo(e.clientX, e.currentTarget)}
-          onPointerLeave={() => setActive(null)}
+          onPointerMove={followPointer}
+          onPointerDown={followPointer}
+          onPointerLeave={(e) => { if (e.pointerType !== 'touch') setSelected(null); }}
           onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
+          onBlur={() => setSelected(null)}
         >
           {chart.ticks.map((t) => (
             <g key={t}>
@@ -128,7 +134,7 @@ export function RatingChart({ history, height = 72, color = 'var(--platform-code
                   fontSize={10}
                   className="fill-muted-foreground font-mono"
                 >
-                  {formatDisplayDate(history[i].ratingUpdateTimeSeconds, { month: 'short', year: 'numeric' })
+                  {formatDisplayDate(dateOf(history[i]), { month: 'short', year: 'numeric' })
                     ?? (i ? 'Latest contest' : 'First contest')}
                 </text>
               ))}
@@ -158,8 +164,8 @@ export function RatingChart({ history, height = 72, color = 'var(--platform-code
               <span className="tnum ml-auto font-mono text-[11px] text-muted-foreground">rank {point.rank.toLocaleString()}</span>
             )}
           </p>
-          {point.ratingUpdateTimeSeconds != null && (
-            <p className="text-[11px] text-muted-foreground">{formatDisplayDate(point.ratingUpdateTimeSeconds)}</p>
+          {dateOf(point) != null && (
+            <p className="text-[11px] text-muted-foreground">{formatDisplayDate(dateOf(point))}</p>
           )}
         </div>
       )}
