@@ -89,14 +89,16 @@ export function CodeChefPage() {
     contestId: index,
     contestName: point.name,
     rank: Number(point.rank) || perfByName.get(point.name.trim())?.ranking || 0,
-    ratingUpdateTimeSeconds: point.end_date ? Date.parse(point.end_date) / 1000 : undefined,
+    date: point.end_date || undefined,
     oldRating: index === 0 ? Number(point.rating) || 0 : Number(ratingHistory[index - 1]?.rating) || 0,
     newRating: Number(point.rating) || 0,
   }))
 
   const chronological = [...contestHistory].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))
   const debutRating = chronological.find(c => c.rating != null)?.rating ?? null
-  const debutDate = chronological.find(c => c.timestamp != null)?.timestamp ?? null
+  // Same UTC day the contest table below shows.
+  const debutTime = chronological.find(c => c.timestamp != null)?.timestamp ?? null
+  const debutDate = debutTime != null ? new Date(debutTime * 1000).toISOString().slice(0, 10) : null
   const current = profile.currentRating ?? profile.highestRating ?? 0
   const peak = profile.highestRating ?? current
   const climb = debutRating != null ? current - debutRating : null
@@ -312,9 +314,7 @@ export function CodeChefPage() {
               </TableHeader>
               <TableBody>
                 {[...ratingHistory].reverse().slice(0, 20).map((point, i) => {
-                  const date = point.end_date
-                    ? new Date(point.end_date).toLocaleDateString('en', { month: 'short', day: 'numeric', year: '2-digit' })
-                    : null
+                  const date = formatDisplayDate(point.end_date, { month: 'short', day: 'numeric', year: '2-digit' })
                   const perf = point.name ? perfByName.get(point.name.trim()) : undefined
                   const ranking = point.rank || (perf?.ranking != null ? perf.ranking.toLocaleString() : null)
                   return (

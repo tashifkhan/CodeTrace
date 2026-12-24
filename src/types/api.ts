@@ -221,6 +221,8 @@ export interface RatingPoint {
   contestName: string;
   rank: number;
   ratingUpdateTimeSeconds?: number;
+  /** YYYY-MM-DD, for platforms that report a day rather than a moment. */
+  date?: string;
   newRating: number;
   oldRating: number;
 }
