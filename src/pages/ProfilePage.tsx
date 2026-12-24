@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useEffect, cloneElement } from 'react'
 import { SeoHead } from '@/components/SeoHead'
 import { useQueryStates, parseAsString } from 'nuqs'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ActivityCalendar, type Activity } from 'react-activity-calendar'
 import {
   LineChart, Line, XAxis, YAxis, Tooltip,
@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { ShareFab } from '@/components/ShareFab'
 import { ProfileLoader } from '@/components/ProfileLoader'
+import { FailedAccounts } from '@/components/FailedAccounts'
 import { AppFooter } from '@/components/AppFooter'
 
 const PLATFORM_COLORS: Record<string, string> = {
@@ -219,12 +220,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
     [cards],
   )
 
-  const queryClient = useQueryClient()
-  const failed = cards.filter((c) => c.isError && !c.card)
   const allFailed = !isLoading && cards.length > 0 && loaded.length === 0
-  const retryFailed = () => failed.forEach((c) => {
-    void queryClient.refetchQueries({ queryKey: ['card', c.platform, c.username] })
-  })
 
   // ── Split the two worlds up front ────────────────────────────
   // Development (GitHub) reports *commits* under `stats.totalSolved`. Those are
@@ -682,23 +678,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
         </header>
 
         {/* ── Accounts that didn't load ─────────────────────── */}
-        {failed.length > 0 && (
-          <div role="alert" className="tile mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">
-                {allFailed ? "None of these accounts loaded" : "Some accounts didn't load, so totals leave them out"}
-              </p>
-              <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
-                {failed.map((c) => (
-                  <li key={`${c.platform}-${c.username}`} className="[overflow-wrap:anywhere]">
-                    <span className="text-foreground">{PLATFORM_LABELS[c.platform]}</span> @{c.username}: {c.error?.message ?? 'no response'}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <Button size="sm" variant="outline" onClick={retryFailed} className="font-mono text-xs">Try again</Button>
-          </div>
-        )}
+        <FailedAccounts cards={cards} />
 
         {/* ── Ledger: headline figures in labelled clusters ─── */}
         {allFailed ? null : isLoading && loaded.length === 0 ? (
@@ -1113,7 +1093,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
         )}
 
         {/* ── A year of activity ────────────────────────────── */}
-        {!allFailed && <section className="rise-in mt-16 pb-6" style={{ animationDelay: '320ms' }}>
+        <section hidden={allFailed} className="rise-in mt-16 pb-6" style={{ animationDelay: '320ms' }}>
           <SectionHead
             n={nextSection()}
             title="activity"
@@ -1282,7 +1262,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               )
             })()}
           </div>
-        </section>}
+        </section>
 
         {/* ── Colophon + common footer ──────────────────────── */}
         <div className="mt-16 border-t border-border/50 pt-6">
