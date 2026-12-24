@@ -7,7 +7,10 @@ export function useElementWidth<T extends HTMLElement>() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    const observer = new ResizeObserver(([entry]) => {
+      // Keep the last real width while hidden, so charts don't remount and replay.
+      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
