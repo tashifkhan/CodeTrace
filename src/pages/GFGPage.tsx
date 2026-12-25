@@ -35,7 +35,7 @@ const HEATMAP_RANGES = [
 export function GFGPage() {
   const { username } = useParams({ from: '/gfg/$username' })
   const [heatmapRange, setHeatmapRange] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data: stats, isLoading: statsLoading, error: statsError, refetch, isFetching: retrying } = useGFGStats(username)
   const { data: profile, isLoading: profileLoading } = useGFGProfile(username)

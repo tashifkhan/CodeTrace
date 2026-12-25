@@ -32,7 +32,7 @@ const HEATMAP_VIEWS = [
 export function LeetCodePage() {
   const { username } = useParams({ from: '/leetcode/$username' })
   const [heatmapView, setHeatmapView] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data, isLoading, error, refetch, isFetching: retrying } = useLeetCodeDetail(username)
   const { data: heatmapData } = useLeetCodeHeatmap(username, {

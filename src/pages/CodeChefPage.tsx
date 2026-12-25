@@ -29,7 +29,7 @@ const HEATMAP_VIEWS = [
 export function CodeChefPage() {
   const { username } = useParams({ from: '/codechef/$username' })
   const [heatmapView, setHeatmapView] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
   const { data: profileData, isLoading: profileLoading, error: profileError, refetch: refetchProfile, isFetching: profileFetching } = useCodeChefStats(username)
   const { data: ratingData, isLoading: ratingLoading, error: ratingError, refetch: refetchRating } = useCodeChefRating(username)
