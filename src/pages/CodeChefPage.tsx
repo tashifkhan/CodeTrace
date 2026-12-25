@@ -222,7 +222,7 @@ export function CodeChefPage() {
                   <span>0</span>
                   <span
                     className="absolute -translate-x-1/2"
-                    style={{ left: `clamp(3.5rem, ${pct(debutRating)}, calc(100% - 9rem))` }}
+                    style={{ left: `clamp(3.5rem, ${pct(debutRating)}, calc(100% - 10.5rem))` }}
                   >
                     first {Math.round(debutRating).toLocaleString()}
                   </span>
