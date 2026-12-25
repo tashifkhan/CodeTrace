@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Button } from '@/components/ui/button'
 import {
-  AUTH_STORAGE_KEY, clearAuthCallback, getSupabase, hasAuthCallback, isSupabaseConfigured, mayHaveSession,
+  AUTH_STORAGE_KEY, finishSignIn, forgetPendingSignIn, getSupabase, isSupabaseConfigured, mayHaveSession,
   providerReturnedError, signInWithGoogle, SupabaseLoadError,
 } from '@/lib/supabase'
 import { signInReturnUrl } from '@/lib/shareUrl'
@@ -11,7 +11,7 @@ import { AuthContext, type AuthContextValue } from '@/hooks/authContext'
 const RELOADED_KEY = 'codetrace_auth_reloaded'
 
 /** Reload at most once until sign-in loads. A reload picks up new file names
- *  after a deploy and keeps the URL, including the sign-in callback. */
+ *  after a deploy. An unfinished sign-in is kept for it. */
 function reloadOnce() {
   try {
     if (window.sessionStorage.getItem(RELOADED_KEY)) return false
@@ -29,13 +29,6 @@ function allowReloadAgain() {
   } catch {
     // Storage blocked. Nothing was stored.
   }
-}
-
-/** True when trying the same tokens again can't help. Network trouble, rate
- *  limits and server errors may pass, so those keep the callback. */
-function isRejected(error: { name: string; status?: number }) {
-  if (error.name === 'AuthRetryableFetchError' || error.name === 'AuthUnknownError') return false
-  return error.status !== 429 && !(error.status && error.status >= 500)
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -70,20 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .then(async (client) => {
         allowReloadAgain()
-        // Resolves once the callback in the URL, if any, has been dealt with.
-        const { error } = await client.auth.initialize()
+        const result = await finishSignIn(client)
         if (!mounted) return
-        // A sign-in that worked has already taken its tokens out of the URL.
-        if (hasAuthCallback()) {
-          if (error && !isRejected(error)) {
-            setProblem('unknown')
-          } else {
-            clearAuthCallback()
-            if (error) setProblem('rejected')
-          }
-        }
+        if (result !== 'ok') setProblem(result)
         // Fires once with the stored session, then again on every change.
-        const { data } = client.auth.onAuthStateChange((_event, nextSession) => {
+        const { data } = client.auth.onAuthStateChange((event, nextSession) => {
+          if (event === 'SIGNED_OUT') forgetPendingSignIn()
           setSession(nextSession)
           setIsLoading(false)
         })

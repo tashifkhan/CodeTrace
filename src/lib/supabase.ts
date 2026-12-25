@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AuthError, SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/supabase'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -32,7 +32,11 @@ export function getSupabase(): Promise<SupabaseClient<Database>> {
   clientPromise ??= import('@supabase/supabase-js')
     .catch((error) => { throw new SupabaseLoadError(error) })
     .then(({ createClient }) =>
-      createClient<Database>(supabaseUrl!, supabaseAnonKey!, { auth: { storageKey: AUTH_STORAGE_KEY } }),
+      createClient<Database>(supabaseUrl!, supabaseAnonKey!, {
+        // The callback is read below. supabase-js would leave its tokens in the
+        // browser history, one press of Back away.
+        auth: { storageKey: AUTH_STORAGE_KEY, detectSessionInUrl: false },
+      }),
     )
     .catch((error) => {
       // Never keep a rejected promise. Browsers may still refuse to refetch a
@@ -45,6 +49,7 @@ export function getSupabase(): Promise<SupabaseClient<Database>> {
 
 export async function signInWithGoogle(redirectTo: string) {
   const client = await getSupabase()
+  forgetPendingSignIn()
   const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
   if (error) throw error
 }
@@ -55,38 +60,91 @@ const CALLBACK_PARAMS = [
   'expires_at', 'expires_in', 'token_type', 'code', ...ERROR_PARAMS,
 ]
 
-function urlHas(names: string[]) {
-  if (!isSupabaseConfigured) return false
-  const { search, hash } = window.location
-  const query = new URLSearchParams(search)
-  const fragment = new URLSearchParams(hash.slice(1))
-  return names.some((name) => query.has(name) || fragment.has(name))
+interface SignInTokens {
+  access_token: string
+  refresh_token: string
 }
 
-/** True on the redirect back from the sign-in provider, until the tokens have
- *  been read and taken out of the URL. */
-export function hasAuthCallback() {
-  return urlHas(['access_token', 'refresh_token', 'code'])
-}
-
-/** Take everything the sign-in redirect added out of the URL. */
-export function clearAuthCallback() {
+/** Read what the sign-in redirect added to the URL and take it out. This runs
+ *  while the app's modules load, before the router and analytics see the URL,
+ *  and replaces the history entry, so Back can't bring the tokens up again. */
+function takeAuthCallback() {
   const url = new URL(window.location.href)
+  const fragment = new URLSearchParams(url.hash.slice(1))
+  const get = (name: string) => fragment.get(name) ?? url.searchParams.get(name)
+  if (!isSupabaseConfigured || !CALLBACK_PARAMS.some((name) => get(name) !== null)) {
+    return { tokens: null, failed: false }
+  }
+  const access_token = get('access_token')
+  const refresh_token = get('refresh_token')
+  // The provider's description of an error isn't kept, because anyone can write
+  // one into a link.
+  const failed = ERROR_PARAMS.some((name) => get(name) !== null)
   CALLBACK_PARAMS.forEach((name) => url.searchParams.delete(name))
   window.history.replaceState(window.history.state, '', url.pathname + url.search)
+  const tokens: SignInTokens | null =
+    !failed && access_token && refresh_token ? { access_token, refresh_token } : null
+  return { tokens, failed }
 }
 
-/** The provider sent the visitor back with an error, such as a cancelled
- *  sign-in. Read once, before the router starts, then removed from the URL. Its
- *  description isn't shown, because anyone can write one into a link. */
-export const providerReturnedError = urlHas(ERROR_PARAMS)
-if (providerReturnedError) clearAuthCallback()
+// Tokens of a sign-in that isn't finished. Kept for this tab only, so that the
+// Reload button can try again.
+const PENDING_KEY = 'codetrace_auth_pending'
 
-/** False when the visitor is certainly signed out: nothing stored, and this is
- *  not the redirect back from the sign-in provider. */
+function storedTokens(): SignInTokens | null {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? 'null')
+    return typeof value?.access_token === 'string' && typeof value?.refresh_token === 'string' ? value : null
+  } catch {
+    return null
+  }
+}
+
+const callback = takeAuthCallback()
+let pendingSignIn = callback.tokens ?? storedTokens()
+if (callback.tokens) {
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(callback.tokens))
+  } catch {
+    // Storage blocked. Signing in still works, only a reload can't retry it.
+  }
+} else if (callback.failed) {
+  forgetPendingSignIn()
+}
+
+/** The provider sent the visitor back with an error, such as a cancelled sign-in. */
+export const providerReturnedError = callback.failed
+
+export function forgetPendingSignIn() {
+  pendingSignIn = null
+  try {
+    window.sessionStorage.removeItem(PENDING_KEY)
+  } catch {
+    // Storage blocked. Nothing was stored.
+  }
+}
+
+/** True when trying the same tokens again can't help. Network trouble, rate
+ *  limits and server errors may pass. */
+function isRejected(error: AuthError) {
+  if (error.name === 'AuthRetryableFetchError' || error.name === 'AuthUnknownError') return false
+  return error.status !== 429 && !(error.status && error.status >= 500)
+}
+
+/** Sign in with the tokens from the redirect, if there are any. */
+export async function finishSignIn(client: SupabaseClient<Database>): Promise<'ok' | 'rejected' | 'unknown'> {
+  if (!pendingSignIn) return 'ok'
+  const { error } = await client.auth.setSession(pendingSignIn)
+  if (error && !isRejected(error)) return 'unknown'
+  forgetPendingSignIn()
+  return error ? 'rejected' : 'ok'
+}
+
+/** False when the visitor is certainly signed out: nothing stored, and no
+ *  sign-in waiting to be finished. */
 export function mayHaveSession() {
   if (!isSupabaseConfigured) return false
-  if (hasAuthCallback()) return true
+  if (pendingSignIn) return true
   try {
     return window.localStorage.getItem(AUTH_STORAGE_KEY) !== null
   } catch {
