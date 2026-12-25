@@ -85,7 +85,7 @@
   --destructive:  oklch(0.62 0.23 27);
   --border:       rgba(255,255,255,.08);
   --input:        rgba(255,255,255,.10);
-  --ring:         rgba(124,131,255,.35);
+  --ring:         rgba(124,131,255,.9);   /* components draw it at half strength */
   --radius:       0.7rem;
 }
 
