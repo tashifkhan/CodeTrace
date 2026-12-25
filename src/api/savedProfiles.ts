@@ -1,3 +1,4 @@
+import { queryClient } from '@/lib/queryClient'
 import { getSupabase } from '@/lib/supabase'
 import {
   hasConfigAccounts,
@@ -24,6 +25,11 @@ export function asProfileConfig(value: Json): ProfileConfig {
     if (clean.length) config[platform as keyof ProfileConfig] = [...new Set(clean.map((account) => account.trim()))]
   }
   return config
+}
+
+/** Every save goes through here, so public pages never show the old accounts. */
+function refreshPublicProfiles() {
+  void queryClient.invalidateQueries({ queryKey: ['public-profile'] })
 }
 
 function toJson(config: ProfileConfig): Json {
@@ -82,6 +88,7 @@ export async function saveProfileUsername(usernameInput: string) {
     .select()
     .single()
   if (error) throw error
+  refreshPublicProfiles()
   return data
 }
 
@@ -125,6 +132,7 @@ export async function savePrimaryProfileConfig(config: ProfileConfig) {
       .select()
       .single()
     if (error) throw error
+    refreshPublicProfiles()
     return data
   }
 
@@ -134,6 +142,7 @@ export async function savePrimaryProfileConfig(config: ProfileConfig) {
     .select()
     .single()
   if (error) throw error
+  refreshPublicProfiles()
   return data
 }
 
