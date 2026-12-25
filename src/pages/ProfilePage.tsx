@@ -16,6 +16,7 @@ import { useProfileCards } from '@/hooks/useCards'
 import { fetchGitHubEngineering, type GitHubEngineering } from '@/api/github'
 import { useAuth } from '@/hooks/useAuth'
 import { getMyPublicProfile, savePrimaryProfileConfig } from '@/api/savedProfiles'
+import { addDays, daysBetween, todayIso } from '@/lib/calendar'
 import { cn, shareOrCopyUrl, splitAccounts } from '@/lib/utils'
 import { EMPTY_USERNAMES, usernamesToConfig } from '@/lib/profileConfig'
 
@@ -477,32 +478,24 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
       }),
     )
 
-    const today = new Date()
-    let start: Date
-    let end: Date
-    if (heatRange === 'last365') {
-      end = today
-      start = new Date(today)
-      start.setFullYear(today.getFullYear() - 1)
-      start.setDate(start.getDate() + 1)
-    } else {
-      start = new Date(heatRange, 0, 1)
-      end = heatRange === today.getFullYear() ? today : new Date(heatRange, 11, 31)
+    const today = todayIso()
+    let start = addDays(today, -364)
+    let end = today
+    if (heatRange !== 'last365') {
+      start = `${heatRange}-01-01`
+      const yearEnd = `${heatRange}-12-31`
+      end = yearEnd < today ? yearEnd : today
     }
 
-    const activities: Activity[] = []
-    const cursor = new Date(start)
-    while (cursor <= end) {
-      const dateStr = cursor.toISOString().split('T')[0]
-      const count = dateMap.get(dateStr) ?? 0
+    const activities: Activity[] = daysBetween(start, end).map((date) => {
+      const count = dateMap.get(date) ?? 0
       let level = 0
       if (count >= 1) level = 1
       if (count >= 3) level = 2
       if (count >= 6) level = 3
       if (count >= 10) level = 4
-      activities.push({ date: dateStr, count, level })
-      cursor.setDate(cursor.getDate() + 1)
-    }
+      return { date, count, level }
+    })
     return { unifiedHeatmap: activities, breakdownByDate: breakdown }
   }, [heatCards, heatRange])
 
