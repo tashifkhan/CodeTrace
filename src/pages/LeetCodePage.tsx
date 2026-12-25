@@ -3,13 +3,10 @@ import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
 import { ExternalLink } from 'lucide-react'
 import { useLeetCodeDetail, useLeetCodeHeatmap } from '../hooks/usePlatform'
-import { DifficultyMeter } from '../components/DifficultyMeter'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
 import { ActivityFilterBar } from '../components/ActivityFilterBar'
 import { RatingChart } from '../components/RatingChart'
-import { ErrorBadge } from '../components/ErrorBadge'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { formatDisplayDate } from '@/lib/utils'
 import { Section, SectionGroup } from '../components/Section'
@@ -19,25 +16,25 @@ import { AppFooter } from '../components/AppFooter'
 import { PLATFORM_ACCENT } from '../components/platformMeta'
 import { StatBand } from '../components/StatBand'
 import { DifficultyBreakdown } from '../components/DifficultyBreakdown'
+import { MetricTile } from '../components/MetricTile'
+import { RatingDelta } from '../components/RatingDelta'
 import { BadgeGrid } from '../components/BadgeGrid'
+import { DetailError } from '../components/DetailError'
 import { DetailSkeleton } from '../components/DetailSkeleton'
 
-const TREND_ARROW = { UP: '↑', DOWN: '↓', SAME: '→' } as const
 const ACCENT = PLATFORM_ACCENT.leetcode
 
 const HEATMAP_VIEWS = [
-  { value: 'last_365', label: '365D' },
-  { value: 'year', label: 'Year' },
+  { value: 'last_365', label: 'Last 365 days' },
+  { value: 'year', label: 'By year' },
 ] as const
 
 export function LeetCodePage() {
   const { username } = useParams({ from: '/leetcode/$username' })
   const [heatmapView, setHeatmapView] = useState<'all' | 'last_365' | 'year'>('last_365')
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedYear, setSelectedYear] = useState(new Date().getUTCFullYear())
 
-
-
-  const { data, isLoading, error } = useLeetCodeDetail(username)
+  const { data, isLoading, error, refetch, isFetching: retrying } = useLeetCodeDetail(username)
   const { data: heatmapData } = useLeetCodeHeatmap(username, {
     view: heatmapView,
     year: heatmapView === 'year' ? selectedYear : null,
@@ -70,22 +67,29 @@ export function LeetCodePage() {
       <SeoHead title={`${username} | LeetCode Profile`} url={`https://codetrace.xyz/leetcode/${username}`} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
-        <ErrorBadge message={(error as Error)?.message ?? 'Failed to load LeetCode stats'} />
+        <DetailError
+          platform="leetcode"
+          username={username}
+          error={error}
+          onRetry={() => void refetch()}
+          retrying={retrying}
+        />
       </div>
     </>
   )
 
   const { contestInfo } = data
 
-  const contestRatingHistory = contestInfo?.contestHistory
-    ?.filter(c => c.attended)
-    .map((c, i) => ({
-      contestId: i,
-      contestName: c.contest.title,
-      rank: c.ranking,
-      newRating: Math.round(c.rating),
-      oldRating: i === 0 ? Math.round(c.rating) : Math.round(contestInfo.contestHistory.filter(x => x.attended)[i - 1]?.rating ?? c.rating),
-    })) ?? []
+  const attended = contestInfo?.contestHistory.filter(c => c.attended) ?? []
+  const contestRatingHistory = attended.map((c, i) => ({
+    contestId: i,
+    contestName: c.contest.title,
+    rank: c.ranking,
+    ratingUpdateTimeSeconds: c.contest.startTime || undefined,
+    newRating: Math.round(c.rating),
+    oldRating: Math.round(attended[i - 1]?.rating ?? c.rating),
+  }))
+  const latestRating = contestRatingHistory.at(-1)?.newRating
 
   const heatmapCalendar = heatmapData
     ? Object.fromEntries(
@@ -103,17 +107,17 @@ export function LeetCodePage() {
   ].filter(link => !!link.url)
 
   const submissionPanels = data.submitStats ? [
-    { title: 'Accepted Runs', rows: data.submitStats.acSubmissionNum },
-    { title: 'All Attempts', rows: data.submitStats.totalSubmissionNum },
+    { title: 'Accepted', rows: data.submitStats.acSubmissionNum },
+    { title: 'All attempts', rows: data.submitStats.totalSubmissionNum },
   ] : []
 
   const heroBadges = (
     <>
       {contestInfo?.badge && (
-        <Badge variant="outline" className="text-[10px] font-mono">{contestInfo.badge.name}</Badge>
+        <Badge variant="outline" className="text-[11px] font-mono">{contestInfo.badge.name}</Badge>
       )}
       {data.activeBadge && (
-        <Badge variant="outline" className="border-primary/30 text-[10px] font-mono text-primary">
+        <Badge variant="outline" className="border-primary/30 text-[11px] font-mono text-primary">
           Active: {data.activeBadge.displayName}
         </Badge>
       )}
@@ -138,63 +142,45 @@ export function LeetCodePage() {
         avatarFallback={username}
         badges={heroBadges}
         stats={[
-          { value: data.totalSolved, label: 'Total Solved' },
-          { value: data.ranking, label: 'Global Rank' },
+          { value: data.totalSolved, label: 'Problems solved' },
+          { value: data.ranking || null, label: 'Global rank' },
         ]}
       />
 
       <SectionGroup>
         <Section title="Overview" accent={ACCENT}>
           <StatBand
-            accent={ACCENT}
             stats={[
-              { value: data.totalSolved, label: 'Problems Solved' },
-              { value: data.ranking, label: 'Global Ranking' },
-              {
-                custom: (
-                  <div className="flex flex-col gap-1.5">
-                    <span className="font-serif text-3xl font-light leading-none text-primary">{data.acceptanceRate.toFixed(1)}%</span>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">Acceptance Rate</span>
-                  </div>
-                ),
-              },
+              { value: data.acceptanceRate, label: 'Acceptance rate', suffix: '%', decimals: 1 },
               ...(contestInfo ? [{ value: contestInfo.attendedContestsCount, label: 'Contests' }] : []),
+              ...(latestRating != null ? [{ value: latestRating, label: 'Contest rating' }] : []),
+              ...(data.contributions ? [{ value: data.contributions.points, label: 'Points' }] : []),
             ]}
           />
-          {data.profile && (
-            <>
-              <Separator />
-              <div className="flex flex-wrap gap-4 text-xs font-mono text-muted-foreground">
-                {data.profile.countryName && <span>{data.profile.countryName}</span>}
-                {data.profile.company && <span>{data.profile.company}</span>}
-                {data.profile.school && <span>{data.profile.school}</span>}
-                {data.profile.skillTags?.slice(0, 6).map(tag => (
-                  <Badge key={tag} variant="outline" className="text-xs font-mono">{tag}</Badge>
-                ))}
-              </div>
-            </>
+          {data.profile && (data.profile.countryName || data.profile.company || data.profile.school || data.profile.skillTags?.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+              {data.profile.countryName && <span>{data.profile.countryName}</span>}
+              {data.profile.company && <span>{data.profile.company}</span>}
+              {data.profile.school && <span>{data.profile.school}</span>}
+              {data.profile.skillTags?.slice(0, 6).map(tag => (
+                <Badge key={tag} variant="outline" className="text-xs font-mono">{tag}</Badge>
+              ))}
+            </div>
           )}
         </Section>
 
         {(data.profile || data.contributions || socialLinks.length > 0) && (
-          <Section title="Profile Signal" accent={ACCENT}>
-            <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+          <Section title="Profile" accent={ACCENT}>
+            <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_0.85fr]">
               <div className="pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-mono text-foreground">Identity & links</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {data.profile?.birthday ? `Born ${formatDisplayDate(data.profile.birthday, { month: 'short', day: 'numeric' })}` : 'Profile metadata from the live API'}
-                    </div>
-                  </div>
-                  {data.activeBadge && (
-                    <Badge variant="outline" className="border-primary/30 text-primary">{data.activeBadge.displayName}</Badge>
-                  )}
-                </div>
-
-                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                  {data.profile?.aboutMe?.trim() || 'No profile bio published yet. The API now returns socials, contribution counters, and badge state, so this page can finally surface more than just the solve counts.'}
+                <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {data.profile?.aboutMe?.trim() || 'No bio on LeetCode.'}
                 </p>
+                {data.profile?.birthday && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Born {formatDisplayDate(data.profile.birthday, { month: 'short', day: 'numeric' })}
+                  </p>
+                )}
 
                 {socialLinks.length > 0 && (
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -216,49 +202,35 @@ export function LeetCodePage() {
 
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { label: 'Points', value: data.contributions?.points ?? 0 },
                   { label: 'Questions', value: data.contributions?.questionCount ?? 0 },
                   { label: 'Testcases', value: data.contributions?.testcaseCount ?? 0 },
-                  { label: 'Websites', value: data.profile?.websites.length ?? 0 },
                 ].map(metric => (
-                  <div key={metric.label} className="tile flex flex-col gap-1.5 px-4 py-3.5">
-                    <span className="font-serif text-2xl font-light leading-none text-foreground">{metric.value}</span>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">{metric.label}</span>
-                  </div>
+                  <MetricTile key={metric.label} value={metric.value.toLocaleString()} label={`${metric.label} added`} />
                 ))}
               </div>
             </div>
           </Section>
         )}
 
-        <Section title="Problem Breakdown" accent={ACCENT}>
+        <Section title="Problems by difficulty" accent={ACCENT}>
           <DifficultyBreakdown
-            easy={{ label: 'Easy', solved: data.easySolved, total: data.totalEasy, color: '#2db55d' }}
-            medium={{ label: 'Medium', solved: data.mediumSolved, total: data.totalMedium, color: '#ffa116' }}
-            hard={{ label: 'Hard', solved: data.hardSolved, total: data.totalHard, color: '#ef4444' }}
-          />
-          <DifficultyMeter
-            easySolved={data.easySolved} mediumSolved={data.mediumSolved} hardSolved={data.hardSolved}
-            totalEasy={data.totalEasy} totalMedium={data.totalMedium} totalHard={data.totalHard}
+            rows={[
+              { label: 'Easy', solved: data.easySolved, total: data.totalEasy, color: 'var(--difficulty-easy)' },
+              { label: 'Medium', solved: data.mediumSolved, total: data.totalMedium, color: 'var(--difficulty-medium)' },
+              { label: 'Hard', solved: data.hardSolved, total: data.totalHard, color: 'var(--difficulty-hard)' },
+            ]}
           />
         </Section>
 
         {heatmapData ? (
-          <div className="flex flex-col gap-3">
+          <Section title="Activity" accent={ACCENT}>
             <ActivityFilterBar
-              title="Activity Lens"
-              description="The heatmap endpoint now supports archive, trailing-year, and explicit-year windows. Switch windows to replay how your LeetCode practice changed over time."
               options={[...HEATMAP_VIEWS]}
               value={heatmapView}
               onValueChange={value => handleHeatmapViewChange(value as 'all' | 'last_365' | 'year')}
               years={heatmapView === 'year' ? availableHeatmapYears : []}
               selectedYear={heatmapView === 'year' ? selectedYear : null}
               onYearChange={setSelectedYear}
-              meta={[
-                `${heatmapData.totalSubmissions.toLocaleString()} submissions`,
-                `${heatmapData.activeDays} active days`,
-                `${heatmapData.longestStreak}d max streak`,
-              ]}
             />
             <UniversalHeatmap
               leetcodeHeatmap={heatmapData}
@@ -266,13 +238,15 @@ export function LeetCodePage() {
               endDate={heatmapData.endDate || undefined}
               periodLabel={heatmapPeriodLabel}
             />
-          </div>
+          </Section>
         ) : Object.keys(heatmapCalendar).length > 0 ? (
-          <UniversalHeatmap calendar={heatmapCalendar} />
+          <Section title="Activity" accent={ACCENT}>
+            <UniversalHeatmap calendar={heatmapCalendar} />
+          </Section>
         ) : null}
 
         {submissionPanels.length > 0 && (
-          <Section title="Submission Pulse" accent={ACCENT}>
+          <Section title="Submissions" accent={ACCENT}>
             <div className="grid gap-5 md:grid-cols-2">
               {submissionPanels.map(panel => (
                 <div key={panel.title} className="tile flex flex-col gap-3 px-4 py-4">
@@ -282,11 +256,11 @@ export function LeetCodePage() {
                       <div key={`${panel.title}-${row.difficulty}`} className="flex items-center justify-between gap-3 border-b border-border/40 py-2 last:border-b-0">
                         <div>
                           <div className="text-xs font-mono text-foreground">{row.difficulty}</div>
-                          <div className="text-[10px] text-muted-foreground">{row.count} buckets</div>
+                          <div className="text-[11px] text-muted-foreground">{row.count.toLocaleString()} problems</div>
                         </div>
                         <div className="text-right">
-                          <div className="text-sm font-mono text-primary tnum">{row.submissions}</div>
-                          <div className="text-[10px] text-muted-foreground">submissions</div>
+                          <div className="text-sm font-mono text-primary tnum">{row.submissions.toLocaleString()}</div>
+                          <div className="text-[11px] text-muted-foreground">submissions</div>
                         </div>
                       </div>
                     ))}
@@ -298,39 +272,34 @@ export function LeetCodePage() {
         )}
 
         {contestRatingHistory.length > 1 && (
-          <Section title="Contest Rating History" accent={ACCENT}>
-            <RatingChart history={contestRatingHistory} height={120} color={ACCENT} />
+          <Section title="Contest rating" note={`${contestRatingHistory.length} contests`} accent={ACCENT}>
+            <RatingChart history={contestRatingHistory} height={190} color={ACCENT} />
           </Section>
         )}
 
-        {contestInfo && contestInfo.contestHistory.length > 0 && (
-          <Section title={`Contest History (${contestInfo.attendedContestsCount} attended)`} accent={ACCENT}>
+        {attended.length > 0 && (
+          <Section title="Contest history" note={attended.length > 20 ? `latest 20 of ${attended.length}` : undefined} accent={ACCENT}>
             <Table className="editorial-table">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Contest</TableHead>
-                  <TableHead className="text-right font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Rank</TableHead>
-                  <TableHead className="text-right font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Solved</TableHead>
-                  <TableHead className="text-right font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Rating</TableHead>
+                  <TableHead className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Contest</TableHead>
+                  <TableHead className="text-right font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Rank</TableHead>
+                  <TableHead className="text-right font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Solved</TableHead>
+                  <TableHead className="text-right font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Rating</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {contestInfo.contestHistory.filter(c => c.attended).slice(-20).reverse().map((c, i) => {
-                  const delta = i < contestInfo.contestHistory.filter(x => x.attended).length - 1
-                    ? Math.round(c.rating - (contestInfo.contestHistory.filter(x => x.attended).slice(-20).reverse()[i+1]?.rating ?? c.rating))
-                    : null
+                {attended.slice(-20).reverse().map((c, i) => {
+                  const previous = attended[attended.length - 2 - i]
+                  const delta = previous ? Math.round(c.rating) - Math.round(previous.rating) : null
                   return (
                     <TableRow key={c.contest.title + c.contest.startTime}>
-                      <TableCell className="max-w-[200px] truncate font-mono text-foreground">{c.contest.title}</TableCell>
+                      <TableCell className="max-w-[8.5rem] truncate text-foreground sm:max-w-[28rem]" title={c.contest.title}>{c.contest.title}</TableCell>
                       <TableCell className="text-right font-mono text-muted-foreground tnum">{c.ranking.toLocaleString()}</TableCell>
                       <TableCell className="text-right font-mono text-muted-foreground tnum">{c.problemsSolved}/{c.totalProblems}</TableCell>
                       <TableCell className="text-right font-mono">
-                        <span className="text-foreground tnum">{Math.round(c.rating)}</span>
-                        {delta !== null && (
-                          <span className="ml-1.5 tnum" style={{ color: delta >= 0 ? '#2db55d' : '#ef4444' }}>
-                            {TREND_ARROW[c.trendDirection]}{Math.abs(delta)}
-                          </span>
-                        )}
+                        <span className="text-foreground tnum">{Math.round(c.rating).toLocaleString()}</span>
+                        {delta !== null && <RatingDelta delta={delta} className="ml-2 inline-block w-9" />}
                       </TableCell>
                     </TableRow>
                   )
@@ -341,22 +310,22 @@ export function LeetCodePage() {
         )}
 
         {data.recentSubmissions.length > 0 && (
-          <Section title="Recent Submissions" accent={ACCENT}>
+          <Section title="Recent submissions" accent={ACCENT}>
             <Table className="editorial-table">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Problem</TableHead>
-                  <TableHead className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Status</TableHead>
-                  <TableHead className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Language</TableHead>
-                  <TableHead className="text-right font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">When</TableHead>
+                  <TableHead className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Problem</TableHead>
+                  <TableHead className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Status</TableHead>
+                  <TableHead className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Language</TableHead>
+                  <TableHead className="text-right font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">When</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.recentSubmissions.slice(0, 8).map(submission => (
                   <TableRow key={`${submission.titleSlug}-${submission.timestamp}`}>
-                    <TableCell className="font-mono text-foreground">{submission.title}</TableCell>
+                    <TableCell className="max-w-[9rem] truncate text-foreground sm:max-w-[28rem]" title={submission.title}>{submission.title}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-[10px]">{submission.statusDisplay}</Badge>
+                      <Badge variant="outline" className="text-[11px]">{submission.statusDisplay}</Badge>
                     </TableCell>
                     <TableCell className="font-mono text-muted-foreground">{submission.lang}</TableCell>
                     <TableCell className="text-right font-mono text-xs text-muted-foreground">

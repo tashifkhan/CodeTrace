@@ -8,25 +8,27 @@ const LANG_COLORS: Record<string, string> = {
   Go: '#00add8',
   Rust: '#ce422b',
   'C++': '#f34b7d',
-  C: '#555555',
+  C: '#8a8f98',
   Java: '#b07219',
   'Jupyter Notebook': '#da5b0b',
-  CSS: '#563d7c',
+  CSS: '#8a63d2',
   HTML: '#e34c26',
   Astro: '#ff5a03',
-  Dockerfile: '#384d54',
-  Makefile: '#427819',
+  Dockerfile: '#5f8594',
+  Makefile: '#5d9a2f',
 };
 
 function langColor(name: string) {
-  return LANG_COLORS[name] ?? '#64ffda';
+  return LANG_COLORS[name] ?? '#6f7480';
 }
 
 interface Props {
   languages: TopLanguage[];
+  /** How many languages to show. The dashboard card keeps the default. */
+  limit?: number;
 }
 
-export function LanguageBar({ languages }: Props) {
+export function LanguageBar({ languages, limit = 6 }: Props) {
   const [animated, setAnimated] = useState(false);
 
   useEffect(() => {
@@ -34,15 +36,15 @@ export function LanguageBar({ languages }: Props) {
     return () => clearTimeout(t);
   }, []);
 
-  const top = languages.slice(0, 6);
+  const top = languages.slice(0, limit);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex h-2 rounded-full overflow-hidden gap-px">
+      <div className="flex h-2 rounded-full overflow-hidden gap-0.5">
         {top.map(lang => (
           <div
             key={lang.name}
-            className="h-full rounded-full transition-all duration-700 ease-out"
+            className="h-full rounded-[2px] transition-all duration-700 ease-out"
             style={{
               width: animated ? `${lang.percentage}%` : '0%',
               background: langColor(lang.name),
@@ -60,7 +62,7 @@ export function LanguageBar({ languages }: Props) {
               style={{ background: langColor(lang.name) }}
             />
             <span className="text-xs text-foreground">
-              {lang.name} <span className="text-muted-foreground">{lang.percentage}%</span>
+              {lang.name} <span className="tnum font-mono text-muted-foreground">{lang.percentage}%</span>
             </span>
           </div>
         ))}

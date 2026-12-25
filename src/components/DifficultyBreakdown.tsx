@@ -1,47 +1,64 @@
 import { useEffect, useState } from 'react'
 
-interface Diff {
+export interface DifficultyRow {
   label: string
   solved: number
-  total: number
+  /** Problems available at this difficulty, when the platform reports it. */
+  total?: number
+  /** CSS color, normally a --difficulty-* token. */
   color: string
 }
 
-/** Three joined difficulty tiles (Easy / Medium / Hard) with a mini progress
- *  bar under each figure. Replaces the loose centered columns on the
- *  LeetCode / HackerRank problem breakdown sections. */
-export function DifficultyBreakdown({ easy, medium, hard }: { easy: Diff; medium: Diff; hard: Diff }) {
-  const tiles = [easy, medium, hard]
+/** One row per difficulty: name, bar, count and percentage. With totals the bar
+ *  is progress through the platform's problems. If any total is missing, every
+ *  row shows its share of everything solved, so the bars stay comparable. The
+ *  caption says which. */
+export function DifficultyBreakdown({ rows, caption = true }: { rows: DifficultyRow[]; caption?: boolean }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { const t = setTimeout(() => setMounted(true), 16); return () => clearTimeout(t) }, [])
 
+  const hasTotals = rows.every((r) => (r.total ?? 0) > 0)
+  const solvedSum = rows.reduce((n, r) => n + r.solved, 0)
+
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {tiles.map((d) => {
-        const pct = d.total > 0 ? (d.solved / d.total) * 100 : 0
-        return (
-          <div key={d.label} className="tile flex flex-col items-center gap-2 px-3 py-4 text-center">
-            <span className="font-serif text-3xl font-light leading-none" style={{ color: d.color }}>
-              {d.solved}
-            </span>
-            <span
-              className="rounded-full border px-2 py-0.5 text-[10px] font-mono uppercase tracking-[0.15em]"
-              style={{ color: d.color, borderColor: `color-mix(in srgb, ${d.color} 30%, transparent)` }}
-            >
-              {d.label}
-            </span>
-            <span className="text-[10px] font-mono text-muted-foreground/60">
-              of {d.total}
-            </span>
-            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-secondary/70">
-              <div
-                className="h-full rounded-full transition-all duration-700 ease-out"
-                style={{ width: mounted ? `${pct}%` : '0%', background: d.color }}
-              />
-            </div>
-          </div>
-        )
-      })}
+    <div>
+      {/* Subgrid keeps every bar the same length whatever the numbers beside it. */}
+      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-3.5 sm:gap-x-4">
+        {rows.map((r) => {
+          const base = hasTotals ? r.total ?? 0 : solvedSum
+          const pct = base > 0 ? (r.solved / base) * 100 : 0
+          return (
+            <li key={r.label} className="col-span-full grid grid-cols-subgrid items-center">
+              <span className="flex items-center gap-2 text-sm text-foreground">
+                <span className="size-2 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden />
+                {r.label}
+              </span>
+              <span
+                className="h-2 overflow-hidden rounded-full"
+                style={{ background: `color-mix(in srgb, ${r.color} 16%, transparent)` }}
+                aria-hidden
+              >
+                <span
+                  className="block h-full rounded-full transition-[width] duration-700 ease-out"
+                  style={{ width: mounted ? `${pct}%` : '0%', minWidth: r.solved > 0 ? 4 : 0, background: r.color }}
+                />
+              </span>
+              <span className="tnum whitespace-nowrap text-right font-mono text-xs text-muted-foreground">
+                <span className="text-sm text-foreground">{r.solved.toLocaleString()}</span>
+                {hasTotals && ` / ${(r.total ?? 0).toLocaleString()}`}
+              </span>
+              <span className="tnum min-w-9 text-right font-mono text-xs text-muted-foreground">
+                {pct > 0 && pct < 1 ? '<1' : Math.round(pct)}%
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {caption && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          {hasTotals ? 'Solved out of all problems at each difficulty.' : 'Share of all solved problems.'}
+        </p>
+      )}
     </div>
   )
 }

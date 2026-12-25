@@ -2,18 +2,22 @@ import { useCountUp } from '@/hooks/useCountUp'
 import { cn } from '@/lib/utils'
 
 interface Props {
-  value: number
+  /** null means the platform reported no value, which is not the same as 0. */
+  value: number | null
   label: string
   prefix?: string
   suffix?: string
+  decimals?: number
   enabled?: boolean
   size?: 'sm' | 'md' | 'lg'
   /** Optional brand/accent color for the figure (CSS color). */
   accent?: string
 }
 
-export function StatNumber({ value, label, prefix = '', suffix = '', enabled = true, size = 'md', accent }: Props) {
-  const display = useCountUp(value, 1200, enabled)
+export function StatNumber({
+  value, label, prefix = '', suffix = '', decimals = 0, enabled = true, size = 'md', accent,
+}: Props) {
+  const display = useCountUp(value ?? 0, 1200, enabled, decimals)
 
   const numClass = { sm: 'text-2xl', md: 'text-3xl', lg: 'text-[2.6rem]' }[size]
   // Headline figures (md/lg) wear the Geist Pixel scoreboard face; small,
@@ -26,12 +30,14 @@ export function StatNumber({ value, label, prefix = '', suffix = '', enabled = t
   return (
     <div className="flex flex-col gap-1.5">
       <span
-        className={cn('leading-none', figureFont, numClass)}
-        style={accent ? { color: accent } : { color: 'var(--color-foreground)' }}
+        className={cn('leading-none', figureFont, numClass, value == null && 'text-muted-foreground')}
+        style={value == null ? undefined : { color: accent ?? 'var(--color-foreground)' }}
       >
-        {prefix}{display.toLocaleString()}{suffix}
+        {value == null
+          ? 'n/a'
+          : `${prefix}${display.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`}
       </span>
-      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </span>
     </div>
