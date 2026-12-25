@@ -1,4 +1,4 @@
-import { requireSupabase } from '@/lib/supabase'
+import { getSupabase } from '@/lib/supabase'
 import {
   hasConfigAccounts,
   normalizeProfileUsername,
@@ -31,7 +31,7 @@ function toJson(config: ProfileConfig): Json {
 }
 
 export async function signInWithGoogle(redirectTo = window.location.href) {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo },
@@ -40,13 +40,13 @@ export async function signInWithGoogle(redirectTo = window.location.href) {
 }
 
 export async function signOut() {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const { error } = await client.auth.signOut()
   if (error) throw error
 }
 
 export async function getMyPublicProfile() {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const { data: auth, error: authError } = await client.auth.getUser()
   if (authError) throw authError
   if (!auth.user) return null
@@ -61,7 +61,7 @@ export async function getMyPublicProfile() {
 }
 
 export async function saveProfileUsername(usernameInput: string) {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const username = normalizeProfileUsername(usernameInput)
   const validation = validateProfileUsername(username)
   if (validation) throw new Error(validation)
@@ -86,7 +86,7 @@ export async function saveProfileUsername(usernameInput: string) {
 }
 
 export async function getMyPrimaryProfileConfig(): Promise<ProfileConfig | null> {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const { data: auth, error: authError } = await client.auth.getUser()
   if (authError) throw authError
   if (!auth.user) return null
@@ -104,7 +104,7 @@ export async function getMyPrimaryProfileConfig(): Promise<ProfileConfig | null>
 export async function savePrimaryProfileConfig(config: ProfileConfig) {
   if (!hasConfigAccounts(config)) throw new Error('Add at least one account before saving a profile.')
 
-  const client = requireSupabase()
+  const client = await getSupabase()
   const { data: auth, error: authError } = await client.auth.getUser()
   if (authError) throw authError
   if (!auth.user) throw new Error('Sign in before saving a profile.')
@@ -138,7 +138,7 @@ export async function savePrimaryProfileConfig(config: ProfileConfig) {
 }
 
 export async function getPublicProfileByUsername(usernameInput: string): Promise<PublicProfileRecord | null> {
-  const client = requireSupabase()
+  const client = await getSupabase()
   const username = normalizeProfileUsername(usernameInput)
 
   const { data: profile, error: profileError } = await client
