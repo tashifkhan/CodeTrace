@@ -24,6 +24,7 @@ import {
   usernamesToConfig,
   validateProfileUsername,
 } from '@/lib/profileConfig'
+import { shareUrl } from '@/lib/shareUrl'
 import type { Usernames } from '@/types/api'
 
 /** The account page: claim/change your userid and configure the platform ids
@@ -118,7 +119,7 @@ export function AccountPage() {
       await savePrimaryProfileConfig(config)
       setHasSavedConfig(true)
       if (existingUsername) {
-        const url = `${window.location.origin}/${existingUsername}`
+        const url = shareUrl(`/${existingUsername}`, [])
         await navigator.clipboard?.writeText(url).catch(() => undefined)
         setConfigSavedUrl(url)
       } else {
@@ -133,7 +134,7 @@ export function AccountPage() {
 
   // ── Public URL helpers ───────────────────────────────────────
   const [copiedUrl, setCopiedUrl] = useState(false)
-  const publicUrl = existingUsername ? `${window.location.origin}/${existingUsername}` : null
+  const publicUrl = existingUsername ? shareUrl(`/${existingUsername}`, []) : null
   const handleCopyUrl = async () => {
     if (!publicUrl) return
     try {

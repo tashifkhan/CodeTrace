@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { API_LINKS } from '@/lib/apiLinks'
+import { shareUrl } from '@/lib/shareUrl'
 import { PlatformIcon } from '@/components/PlatformIcon'
 
 type TabType = 'npx' | 'curl' | 'api.json'
@@ -35,12 +36,9 @@ export function MarketPage() {
 
   const [copied, setCopied] = useState(false)
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://codetrace.xyz'
-  const params = new URLSearchParams()
-  if (githubUser) params.set('github', githubUser)
-  if (leetcodeUser) params.set('leetcode', leetcodeUser)
-  if (codeforcesUser) params.set('codeforces', codeforcesUser)
-  const generatedUrl = `${origin}/profile?${params.toString()}`
+  const generatedUrl = shareUrl('/profile', [
+    ['github', githubUser], ['leetcode', leetcodeUser], ['codeforces', codeforcesUser],
+  ])
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(generatedUrl)

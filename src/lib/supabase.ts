@@ -43,11 +43,44 @@ export function getSupabase(): Promise<SupabaseClient<Database>> {
   return clientPromise
 }
 
-/** True on the redirect back from the sign-in provider, until supabase-js has
- *  read the tokens and cleaned the URL. */
-export function hasAuthCallback() {
-  return isSupabaseConfigured && /[#?&](access_token|code)=/.test(window.location.href)
+export async function signInWithGoogle(redirectTo: string) {
+  const client = await getSupabase()
+  const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
+  if (error) throw error
 }
+
+const ERROR_PARAMS = ['error', 'error_code', 'error_description']
+const CALLBACK_PARAMS = [
+  'access_token', 'refresh_token', 'provider_token', 'provider_refresh_token',
+  'expires_at', 'expires_in', 'token_type', 'code', ...ERROR_PARAMS,
+]
+
+function urlHas(names: string[]) {
+  if (!isSupabaseConfigured) return false
+  const { search, hash } = window.location
+  const query = new URLSearchParams(search)
+  const fragment = new URLSearchParams(hash.slice(1))
+  return names.some((name) => query.has(name) || fragment.has(name))
+}
+
+/** True on the redirect back from the sign-in provider, until the tokens have
+ *  been read and taken out of the URL. */
+export function hasAuthCallback() {
+  return urlHas(['access_token', 'refresh_token', 'code'])
+}
+
+/** Take everything the sign-in redirect added out of the URL. */
+export function clearAuthCallback() {
+  const url = new URL(window.location.href)
+  CALLBACK_PARAMS.forEach((name) => url.searchParams.delete(name))
+  window.history.replaceState(window.history.state, '', url.pathname + url.search)
+}
+
+/** The provider sent the visitor back with an error, such as a cancelled
+ *  sign-in. Read once, before the router starts, then removed from the URL. Its
+ *  description isn't shown, because anyone can write one into a link. */
+export const providerReturnedError = urlHas(ERROR_PARAMS)
+if (providerReturnedError) clearAuthCallback()
 
 /** False when the visitor is certainly signed out: nothing stored, and this is
  *  not the redirect back from the sign-in provider. */

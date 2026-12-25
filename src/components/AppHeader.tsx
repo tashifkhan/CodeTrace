@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Share2, Check, LogIn, UserCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
+import { shareUrl as currentShareUrl } from '@/lib/shareUrl'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   backTo?: string
   /** Label for the back action. */
   backLabel?: string
-  /** URL to share; defaults to the current location. */
+  /** URL to share; defaults to the current page without anything private. */
   shareUrl?: string
   /** Title passed to the native share sheet. */
   shareTitle?: string
@@ -31,8 +32,7 @@ export function AppHeader({
   const { user, loadFailed } = useAuth()
 
   const handleShare = async () => {
-    const url = shareUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
-    if (!url) return
+    const url = shareUrl ?? currentShareUrl()
 
     const copy = async () => {
       await navigator.clipboard.writeText(url)

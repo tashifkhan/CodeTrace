@@ -8,7 +8,9 @@ import { AppFooter } from '../components/AppFooter'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { Platform, Usernames } from '../types/api'
 import { shareOrCopyUrl, splitAccounts } from '../lib/utils'
-import { getMyPublicProfile, savePrimaryProfileConfig, signInWithGoogle } from '../api/savedProfiles'
+import { getMyPublicProfile, savePrimaryProfileConfig } from '../api/savedProfiles'
+import { currentPath, shareUrl, signInReturnUrl } from '../lib/shareUrl'
+import { signInWithGoogle } from '../lib/supabase'
 import { EMPTY_USERNAMES, usernamesToConfig } from '../lib/profileConfig'
 import { useAuth } from '../hooks/useAuth'
 import { SearchBar } from '../components/SearchBar'
@@ -72,7 +74,7 @@ export function HomePage() {
   // param embedded in it.
   const [shareToast, setShareToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const handleShareParams = async () => {
-    const result = await shareOrCopyUrl(window.location.href, 'CodeTrace')
+    const result = await shareOrCopyUrl(shareUrl(), 'CodeTrace')
     if (result === 'copied') setShareToast({ text: 'Link with params copied', tone: 'success' })
     if (result === 'failed') setShareToast({ text: 'Copy failed', tone: 'error' })
   }
@@ -84,7 +86,7 @@ export function HomePage() {
         throw new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
       }
       if (!user) {
-        await signInWithGoogle(window.location.href)
+        await signInWithGoogle(signInReturnUrl())
         return
       }
 
@@ -93,13 +95,13 @@ export function HomePage() {
         // Claim a userid first — come back to these exact handles after.
         navigate({
           to: '/account',
-          search: { next: `${window.location.pathname}${window.location.search}` },
+          search: { next: currentPath() },
         })
         return
       }
 
       await savePrimaryProfileConfig(usernamesToConfig(query))
-      const url = `${window.location.origin}/${profile.username}`
+      const url = shareUrl(`/${profile.username}`, [])
       await navigator.clipboard?.writeText(url).catch(() => undefined)
       setSaveState({ loading: false, message: `Saved and copied ${url}`, error: null })
     } catch (error) {
@@ -290,7 +292,7 @@ export function HomePage() {
                       icon: LogIn,
                       onClick: () => navigate({
                         to: '/login',
-                        search: { next: `${window.location.pathname}${window.location.search}` },
+                        search: { next: currentPath() },
                       }),
                     }]),
               ]}
