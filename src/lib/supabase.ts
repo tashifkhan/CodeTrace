@@ -87,11 +87,14 @@ function takeAuthCallback() {
   return { tokens, failed }
 }
 
-// Tokens of a sign-in that isn't finished. Kept for this tab only, so that the
-// Reload button can try again.
+// Tokens of a sign-in that isn't finished, kept so that a reload can try again.
 const PENDING_KEY = 'codetrace_auth_pending'
 
-function storedTokens(): SignInTokens | null {
+/** Only a reload continues a sign-in. On any other visit, someone else may have
+ *  used the browser since, and must not be signed in as the earlier person. */
+function tokensToRetry(): SignInTokens | null {
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  if (navigation?.type !== 'reload') return null
   try {
     const value = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? 'null')
     return typeof value?.access_token === 'string' && typeof value?.refresh_token === 'string' ? value : null
@@ -101,16 +104,21 @@ function storedTokens(): SignInTokens | null {
 }
 
 const callback = takeAuthCallback()
-let pendingSignIn = callback.tokens ?? storedTokens()
+let pendingSignIn = callback.tokens ?? (callback.failed ? null : tokensToRetry())
 if (callback.tokens) {
   try {
     window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(callback.tokens))
   } catch {
     // Storage blocked. Signing in still works, only a reload can't retry it.
   }
-} else if (callback.failed) {
+} else if (!pendingSignIn) {
   forgetPendingSignIn()
 }
+
+// Another tab signed in or out. That is newer than a sign-in still waiting here.
+window.addEventListener('storage', (event) => {
+  if (event.key === AUTH_STORAGE_KEY || event.key === null) forgetPendingSignIn()
+})
 
 /** The provider sent the visitor back with an error, such as a cancelled sign-in. */
 export const providerReturnedError = callback.failed
@@ -131,8 +139,17 @@ function isRejected(error: AuthError) {
   return error.status !== 429 && !(error.status && error.status >= 500)
 }
 
-/** Sign in with the tokens from the redirect, if there are any. */
-export async function finishSignIn(client: SupabaseClient<Database>): Promise<'ok' | 'rejected' | 'unknown'> {
+type SignInResult = 'ok' | 'rejected' | 'unknown'
+let finishing: Promise<SignInResult> | null = null
+
+/** Sign in with the tokens from the redirect, if there are any. Calls made
+ *  while one is running share it. */
+export function finishSignIn(client: SupabaseClient<Database>): Promise<SignInResult> {
+  finishing ??= exchangeTokens(client).finally(() => { finishing = null })
+  return finishing
+}
+
+async function exchangeTokens(client: SupabaseClient<Database>): Promise<SignInResult> {
   if (!pendingSignIn) return 'ok'
   const { error } = await client.auth.setSession(pendingSignIn)
   if (error && !isRejected(error)) return 'unknown'
