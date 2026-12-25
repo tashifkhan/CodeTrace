@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { cardHtml } from '../api/card.js'
+import handler, { cardHtml } from '../api/card.js'
 import { HOME_META, fullTitle, metaForPath, statsMeta } from '../shared/seo.js'
 
 const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'))
@@ -50,6 +50,44 @@ test('the preview route covers profiles and leaves files and the API alone', () 
   for (const path of ['/', '/robots.txt', '/og-image.png', '/assets/index.js', '/api/github/x/stats']) {
     assert.ok(!matches(card.src, path), path)
   }
+})
+
+/** A link-preview bot asks for `path`: the route captures it, then the function runs. */
+function preview(path) {
+  const match = new RegExp(`^${card.src}$`).exec(path)
+  if (!match) return null
+  const out = {}
+  handler(
+    { url: card.dest.replace('$1', match[1]) },
+    { setHeader() {}, status() { return this }, end(body) { out.html = body } },
+  )
+  const pick = (pattern) => pattern.exec(out.html)?.[1]
+  return { title: pick(/<title>(.*?)<\/title>/), canonical: pick(/rel="canonical" href="(.*?)"/) }
+}
+
+test('a preview bot gets the page it asked for', () => {
+  const cases = [
+    ['/github/torvalds', 'torvalds&#39;s GitHub stats | CodeTrace', 'https://codetrace.xyz/github/torvalds'],
+    ['/github/torvalds/', 'torvalds&#39;s GitHub stats | CodeTrace', 'https://codetrace.xyz/github/torvalds'],
+    ['/gfg/first.last', 'first.last&#39;s GeeksforGeeks stats | CodeTrace', 'https://codetrace.xyz/gfg/first.last'],
+    ['/gfg/a%20b', 'a b&#39;s GeeksforGeeks stats | CodeTrace', 'https://codetrace.xyz/gfg/a%20b'],
+    ['/alice/', '@alice coding profile | CodeTrace', 'https://codetrace.xyz/alice'],
+    ['/app', 'Look up coding stats by username | CodeTrace', 'https://codetrace.xyz/app'],
+  ]
+  for (const [path, title, canonical] of cases) assert.deepEqual(preview(path), { title, canonical }, path)
+  assert.equal(preview('/'), null)
+})
+
+test('only a confirmed missing account is kept out of search', async () => {
+  const { isMissingAccount } = await import('../src/lib/missingAccount.ts')
+  // What the APIs answered for a made-up username on 26 December 2026.
+  for (const message of [
+    'User not found', 'user does not exist', 'username not found', "User 'zz' not found on GeeksForGeeks",
+  ]) assert.ok(isMissingAccount(new Error(message)), message)
+  for (const message of ['Rate limit exceeded. Try again in 30 seconds.', 'HTTP 502', 'Not Found', 'Failed to fetch']) {
+    assert.ok(!isMissingAccount(new Error(message)), message)
+  }
+  assert.ok(!isMissingAccount(null))
 })
 
 test('index.html names no canonical URL, because it answers every path', () => {

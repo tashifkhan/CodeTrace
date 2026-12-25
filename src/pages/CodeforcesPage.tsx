@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
 import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useCodeforcesDetail, useCodeforcesHeatmap, useUpcomingContests } from '../hooks/usePlatform'
@@ -62,7 +63,7 @@ export function CodeforcesPage() {
 
   if (error || !data) return (
     <>
-      <SeoHead {...statsMeta('codeforces', username)} />
+      <SeoHead {...statsMeta('codeforces', username)} noindex={isMissingAccount(error)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError

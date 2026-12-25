@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
 import { statsMeta } from '../../shared/seo.js'
 import { useGFGStats, useGFGProfile, useGFGHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
@@ -68,7 +69,7 @@ export function GFGPage() {
 
   if (statsError || !stats) return (
     <>
-      <SeoHead {...statsMeta('gfg', username)} />
+      <SeoHead {...statsMeta('gfg', username)} noindex={isMissingAccount(statsError)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError

@@ -58,7 +58,7 @@
       "dest": "/api/ph?path=$1"
     },
     {
-      "src": "/((?:github|leetcode|codeforces|gfg|codechef|hackerrank|tuf)/[^/]+|[a-z0-9][a-z0-9_-]{2,29})",
+      "src": "/((?:github|leetcode|codeforces|gfg|codechef|hackerrank|tuf)/[^/]+|[a-z0-9][a-z0-9_-]{2,29})/?",
       "has": [
         {
           "type": "header",
