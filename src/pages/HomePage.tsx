@@ -36,7 +36,7 @@ const CARD_RENDERERS: Record<Platform, (username: string) => ReactNode> = {
 
 export function HomePage() {
   const navigate = useNavigate()
-  const { user, isConfigured } = useAuth()
+  const { user, isConfigured, loadFailed } = useAuth()
   const [query, setQuery] = useQueryStates({
     github: parseAsString.withDefault(''),
     leetcode: parseAsString.withDefault(''),
@@ -131,7 +131,7 @@ export function HomePage() {
           <header className="rise-in relative mb-12">
             {/* Quiet auth nav above the boot terminal */}
             <nav className="mx-auto mb-4 flex max-w-2xl items-center justify-end gap-4 font-mono text-[11px]">
-              {user ? (
+              {loadFailed ? null : user ? (
                 <Link to="/account" className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary">
                   <UserCircle2 className="size-3" />account
                 </Link>
@@ -277,7 +277,7 @@ export function HomePage() {
                   icon: Link2,
                   onClick: () => void handleShareParams(),
                 },
-                user
+                ...(loadFailed ? [] : [user
                   ? {
                       key: 'short',
                       label: 'save & copy short url',
@@ -292,7 +292,7 @@ export function HomePage() {
                         to: '/login',
                         search: { next: `${window.location.pathname}${window.location.search}` },
                       }),
-                    },
+                    }]),
               ]}
             />
           </div>
