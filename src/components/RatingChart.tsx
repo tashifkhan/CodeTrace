@@ -39,7 +39,7 @@ export function RatingChart({ history, height = 72, color = 'var(--platform-code
     const max = Math.max(...ratings);
     const pad = Math.max((max - min) * 0.06, 10);
     const lo = min - pad, hi = max + pad;
-    const ticks = ticksWithin(lo, hi, compact ? 2 : 4);
+    const ticks = ticksWithin(lo, hi, compact ? 3 : 4);
     const x = (i: number) => left + (i / (ratings.length - 1)) * (width - left - right);
     const y = (r: number) => top + (1 - (r - lo) / (hi - lo)) * (height - top - bottom);
     const line = ratings.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r).toFixed(1)}`).join('');
