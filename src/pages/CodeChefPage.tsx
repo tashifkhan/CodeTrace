@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { statsMeta } from '../../shared/seo.js'
 import { useCodeChefStats, useCodeChefRating, useCodeChefHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
 import { RatingChart } from '../components/RatingChart'
@@ -51,7 +52,7 @@ export function CodeChefPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | CodeChef Profile`} url={`https://codetrace.xyz/codechef/${username}`} />
+      <SeoHead {...statsMeta('codechef', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -63,7 +64,7 @@ export function CodeChefPage() {
 
   if (allErrors || !profileData || !ratingData || !heatmapData) return (
     <>
-      <SeoHead title={`${username} | CodeChef Profile`} url={`https://codetrace.xyz/codechef/${username}`} />
+      <SeoHead {...statsMeta('codechef', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -147,11 +148,7 @@ export function CodeChefPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${profileData.handle} | CodeChef Profile`}
-        description={`CodeChef stats for ${profileData.handle}: rating, contests, and performance.`}
-        url={`https://codetrace.xyz/codechef/${profileData.handle}`}
-      />
+      <SeoHead {...statsMeta('codechef', profileData.handle)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

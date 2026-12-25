@@ -1,6 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { SeoHead } from '@/components/SeoHead'
+import { publicProfileMeta } from '../../shared/seo.js'
 import { Button } from '@/components/ui/button'
 import { AppFooter } from '@/components/AppFooter'
 import { getPublicProfileByUsername } from '@/api/savedProfiles'
@@ -29,7 +30,7 @@ export function PublicProfilePage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`@${profileUsername}`} url={`https://codetrace.xyz/${profileUsername}`} />
+      <SeoHead {...publicProfileMeta(profileUsername)} />
       <ProfileState
         title={`Loading @${profileUsername}`}
         description="reading saved accounts"
@@ -39,7 +40,7 @@ export function PublicProfilePage() {
   )
   if (error) return (
     <>
-      <SeoHead title={`@${profileUsername}`} url={`https://codetrace.xyz/${profileUsername}`} />
+      <SeoHead {...publicProfileMeta(profileUsername)} />
       <ProfileState
         title="Profile failed to load"
         description={(error as Error).message}
@@ -58,7 +59,7 @@ export function PublicProfilePage() {
 
   return (
     <>
-      <SeoHead title={data.username} description={`Unified developer profile for ${data.username}: coding stats across all platforms.`} url={`https://codetrace.xyz/${data.username}`} type="profile" />
+      <SeoHead {...publicProfileMeta(data.username, data.displayName)} />
       <ProfilePage usernames={configToUsernames(data.config)} owner={data} />
     </>
   )
@@ -67,7 +68,7 @@ export function PublicProfilePage() {
 function EmptyProfileState({ username, isOwner }: { username: string; isOwner: boolean }) {
   return (
     <>
-      <SeoHead title={username} url={`https://codetrace.xyz/${username}`} />
+      <SeoHead {...publicProfileMeta(username)} noindex />
       <div className="flex min-h-screen flex-col px-4 py-10">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         <div className="term-window scanlines">

@@ -18,7 +18,7 @@ export function NotFoundPage() {
 
   return (
     <>
-      <SeoHead title="404 — CodeTrace" description="Page not found" />
+      <SeoHead title="Page not found" noindex />
       <div className="flex min-h-screen flex-col px-4 py-10 md:px-8">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
         <div className="term-window scanlines rise-in">

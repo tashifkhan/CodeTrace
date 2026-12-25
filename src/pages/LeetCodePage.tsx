@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useLeetCodeDetail, useLeetCodeHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
@@ -54,7 +55,7 @@ export function LeetCodePage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | LeetCode Profile`} url={`https://codetrace.xyz/leetcode/${username}`} />
+      <SeoHead {...statsMeta('leetcode', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -64,7 +65,7 @@ export function LeetCodePage() {
 
   if (error || !data) return (
     <>
-      <SeoHead title={`${username} | LeetCode Profile`} url={`https://codetrace.xyz/leetcode/${username}`} />
+      <SeoHead {...statsMeta('leetcode', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -126,11 +127,7 @@ export function LeetCodePage() {
 
   return (
     <>
-      <SeoHead
-        title={`${username} | LeetCode Profile`}
-        description={`LeetCode stats for ${username}: problems solved, contest rating, and submission activity.`}
-        url={`https://codetrace.xyz/leetcode/${username}`}
-      />
+      <SeoHead {...statsMeta('leetcode', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

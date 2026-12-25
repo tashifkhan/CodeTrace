@@ -1,5 +1,6 @@
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink, Star, GitFork } from 'lucide-react'
 import { useGitHubDetail } from '../hooks/usePlatform'
 import { LanguageBar } from '../components/LanguageBar'
@@ -25,7 +26,7 @@ export function GitHubPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | GitHub Profile`} url={`https://codetrace.xyz/github/${username}`} />
+      <SeoHead {...statsMeta('github', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -35,7 +36,7 @@ export function GitHubPage() {
 
   if (error || !data) return (
     <>
-      <SeoHead title={`${username} | GitHub Profile`} url={`https://codetrace.xyz/github/${username}`} />
+      <SeoHead {...statsMeta('github', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -65,11 +66,7 @@ export function GitHubPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${username} | GitHub Profile`}
-        description={`GitHub stats for ${username}: repositories, contributions, stars, and more.`}
-        url={`https://codetrace.xyz/github/${username}`}
-      />
+      <SeoHead {...statsMeta('github', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

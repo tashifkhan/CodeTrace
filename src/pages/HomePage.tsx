@@ -126,8 +126,8 @@ export function HomePage() {
   return (
     <>
       <SeoHead
-        title="CodeTrace"
-        description="Track your coding footprint across GitHub, LeetCode, Codeforces, GFG, CodeChef, HackerRank &amp; takeUforward."
+        title="Look up coding stats by username"
+        description="Enter usernames for GitHub, LeetCode, Codeforces, GeeksforGeeks, CodeChef, HackerRank or takeUforward and see ratings, solved problems and activity together."
         url="https://codetrace.xyz/app"
       />
       <div className="px-4 py-12 md:px-8">
