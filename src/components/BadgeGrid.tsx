@@ -28,13 +28,13 @@ export function BadgeGrid({ badges, upcoming = [], active, iconBase = '' }: Prop
     return (
     <div
       key={b.id}
-      className={`tile flex flex-col items-center gap-2 px-3 py-3.5 text-center ${dim ? 'opacity-50' : ''}`}
+      className={`tile flex flex-col items-center gap-2 px-3 py-3.5 text-center ${dim ? 'border-dashed' : ''}`}
     >
       {b.icon ? (
         <img
           src={`${iconBase}${b.icon}`}
           alt={label}
-          className={`size-10 object-contain ${dim ? 'grayscale' : ''}`}
+          className={`size-10 object-contain ${dim ? 'opacity-60 grayscale' : ''}`}
           onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
         />
       ) : (
@@ -42,9 +42,9 @@ export function BadgeGrid({ badges, upcoming = [], active, iconBase = '' }: Prop
           {label.slice(0, 1)}
         </div>
       )}
-      <span className="text-[10px] leading-tight text-muted-foreground">{label}</span>
+      <span className="text-[11px] leading-tight text-muted-foreground">{label}</span>
       {b.creationDate != null && b.creationDate !== 0 && (
-        <span className="text-[9px] text-muted-foreground/60">
+        <span className="text-[10px] text-muted-foreground/80">
           {formatDisplayDate(b.creationDate, { month: 'short', year: 'numeric' })}
         </span>
       )}
@@ -69,7 +69,7 @@ export function BadgeGrid({ badges, upcoming = [], active, iconBase = '' }: Prop
             </div>
           )}
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-primary/80">Active Badge</span>
+            <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-primary/80">Active badge</span>
             <span className="text-sm font-mono text-foreground">{active.displayName}</span>
             <span className="text-[11px] text-muted-foreground">Currently featured on the profile</span>
           </div>
@@ -78,7 +78,7 @@ export function BadgeGrid({ badges, upcoming = [], active, iconBase = '' }: Prop
 
       {badges.length > 0 && (
         <div className="flex flex-col gap-2.5">
-          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground/60">Earned</span>
+          <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-muted-foreground/80">Earned</span>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
             {badges.map((b) => cell(b))}
           </div>
@@ -87,7 +87,7 @@ export function BadgeGrid({ badges, upcoming = [], active, iconBase = '' }: Prop
 
       {upcoming.length > 0 && (
         <div className="flex flex-col gap-2.5">
-          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground/60">Upcoming</span>
+          <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-muted-foreground/80">Upcoming</span>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
             {upcoming.map((b) => cell(b, true))}
           </div>

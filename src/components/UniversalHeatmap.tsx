@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import type { GitHubContributions, LeetCodeHeatmapData, HackerRankHeatmapData } from '../types/api';
 
@@ -24,8 +24,7 @@ interface Props {
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DAYS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 
-// Indigo contribution ramp (level 0 → 4). Matches --primary (#7c83ff).
-const LEVELS = ['#101015', '#252750', '#3f43a8', '#5b60e0', '#7c83ff'];
+const LEVELS = [0, 1, 2, 3, 4].map((level) => `var(--heat-${level})`);
 
 // Local YYYY-MM-DD — avoids the UTC shift that `toISOString()` introduces for
 // non-UTC timezones (which silently misaligns every calendar lookup by a day).
@@ -67,8 +66,10 @@ export function UniversalHeatmap({
 
   const [selectedYear, setSelectedYear] = useState<string>(availableYears[0] ?? 'Current');
 
-  // Hover tooltip — single floating element following the cursor
+  // One tooltip follows the pointer. The grid is memoized below, so moving the
+  // pointer doesn't redraw ~370 cells.
   const gridWrapRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<{ date: string; count: number; x: number; y: number } | null>(null);
 
   const { weeks, maxCount, computedTotal, computedActive, computedStreak } = useMemo(() => {
@@ -77,7 +78,7 @@ export function UniversalHeatmap({
     let currentStreak = 0;
     let maxStreak = 0;
     let total = 0;
-    let maxCount = 1;
+    let maxCount = 0;
 
     if (githubContributions) {
       const yearData = githubContributions.contributions[selectedYear];
@@ -151,7 +152,7 @@ export function UniversalHeatmap({
 
     return {
       weeks: finalWeeks,
-      maxCount: Math.max(maxCount, 1),
+      maxCount,
       computedTotal: total,
       computedActive: active,
       computedStreak: maxStreak,
@@ -163,152 +164,174 @@ export function UniversalHeatmap({
   const maxStreak = propMaxStreak ?? (leetcodeHeatmap ? leetcodeHeatmap.longestStreak : (hackerrankHeatmap ? hackerrankHeatmap.longestStreak : computedStreak));
   const visiblePeriod = periodLabel ?? (selectedYear === 'Current' ? 'the past year' : selectedYear);
 
-  const monthLabels = useMemo(() => {
-    const labels: { label: string; col: number }[] = [];
+  const lastActiveWeek = useMemo(
+    () => weeks.findLastIndex((week) => week.some((day) => day && day.count > 0)),
+    [weeks],
+  );
+
+  // A year doesn't fit on a phone. Open on the most recent activity.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const end = lastActiveWeek < 0 ? 1 : (lastActiveWeek + 2) / weeks.length;
+    el.scrollLeft = Math.min(end, 1) * el.scrollWidth - el.clientWidth;
+  }, [weeks, lastActiveWeek]);
+
+  const grid = useMemo(() => {
+    const months: { label: string; col: number }[] = [];
     let lastMonth = -1;
     weeks.forEach((week, i) => {
       const day = week.find(Boolean);
       if (!day) return;
       const m = Number(day.date.split('-')[1]) - 1;
-      if (m !== lastMonth) {
-        labels.push({ label: MONTHS[m], col: i });
-        lastMonth = m;
-      }
+      if (m === lastMonth) return;
+      lastMonth = m;
+      // A month that starts within two columns of the previous label would
+      // overlap it. The newer month wins.
+      if (months.length && i - months[months.length - 1].col < 3) months.pop();
+      months.push({ label: MONTHS[m], col: i });
     });
-    return labels;
-  }, [weeks]);
 
-  // Matches the unified profile calendar geometry (12px blocks, 4px gutters).
-  const CELL = 12;       // cell size in px
-  const GAP = 4;         // gap between cells
-  const STRIDE = CELL + GAP;
+    // One grid for labels and cells: column 1 holds weekdays, row 1 holds
+    // months. Cells grow to fill the section and stop shrinking at 11px.
+    return (
+      <div
+        aria-hidden
+        className="grid gap-[3px]"
+        style={{
+          minWidth: 26 + weeks.length * 14,
+          gridTemplateColumns: `26px repeat(${weeks.length}, minmax(11px, 16px))`,
+          gridTemplateRows: '18px repeat(7, auto)',
+        }}
+      >
+        {months.map(({ label: month, col }) => (
+          <span
+            key={col}
+            className="whitespace-nowrap text-[11px] leading-none text-muted-foreground"
+            style={{ gridRow: 1, gridColumn: `${col + 2} / span ${Math.min(3, weeks.length - col)}` }}
+          >
+            {month}
+          </span>
+        ))}
+        {DAYS.map((day, i) => day && (
+          <span
+            key={day}
+            className="self-center text-[10px] leading-none text-muted-foreground"
+            style={{ gridColumn: 1, gridRow: i + 2 }}
+          >
+            {day}
+          </span>
+        ))}
+        {weeks.flatMap((week, wi) => week.map((day, di) => day && (
+          <span
+            key={day.date}
+            data-date={day.date}
+            data-count={day.count}
+            className="aspect-square rounded-[3px] hover:outline hover:outline-1 hover:outline-foreground"
+            style={{ gridColumn: wi + 2, gridRow: di + 2, background: LEVELS[levelFor(day.count, maxCount)] }}
+          />
+        )))}
+      </div>
+    );
+  }, [weeks, maxCount]);
+
+  const trackPointer = (e: React.PointerEvent) => {
+    const { date, count } = (e.target as HTMLElement).dataset;
+    const rect = gridWrapRef.current?.getBoundingClientRect();
+    if (!date || !rect) return setHovered(null);
+    // Keep the tooltip inside the section at both edges.
+    const x = Math.min(Math.max(e.clientX - rect.left, 80), rect.width - 80);
+    setHovered({ date, count: Number(count), x, y: e.clientY - rect.top });
+  };
+
+  const facts = [
+    `${activeDays.toLocaleString()} active day${activeDays === 1 ? '' : 's'}`,
+    `${maxStreak.toLocaleString()}d longest streak`,
+    maxCount > 0 && `busiest day ${maxCount.toLocaleString()}`,
+  ].filter(Boolean);
 
   return (
-    <div className="relative font-sans">
-        {/* Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-baseline gap-2.5">
-              <span className="font-serif text-3xl md:text-4xl font-light leading-none tracking-tight text-foreground">
-                {total.toLocaleString()}
+    <div>
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          {total > 0 ? (
+            <>
+              <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <span className="font-pixel text-3xl leading-none text-foreground">{total.toLocaleString()}</span>
+                <span className="text-sm text-muted-foreground">{label} in {visiblePeriod}</span>
+              </p>
+              <p className="mt-2.5 font-mono text-[11px] text-muted-foreground">{facts.join(' · ')}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No {label} in {visiblePeriod}.</p>
+          )}
+        </div>
+
+        {/* Year selector: mono text buttons, underline for the active year */}
+        {availableYears.length > 1 && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label="Year">
+            {availableYears.map(y => (
+              <button
+                key={y}
+                type="button"
+                aria-pressed={y === selectedYear}
+                onClick={() => setSelectedYear(y)}
+                className={cn(
+                  'border-b py-1.5 font-mono text-[11px] tracking-[0.12em] transition-colors',
+                  y === selectedYear
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div ref={gridWrapRef} className="relative">
+        <div
+          ref={scrollRef}
+          role="group"
+          tabIndex={0}
+          aria-label={`Activity calendar: ${total.toLocaleString()} ${label} in ${visiblePeriod}, ${facts.join(', ')}`}
+          className="-m-1 overflow-x-auto p-1"
+          onPointerMove={trackPointer}
+          onPointerDown={trackPointer}
+          onPointerLeave={() => setHovered(null)}
+          onScroll={() => setHovered(null)}
+        >
+          {grid}
+        </div>
+
+        <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground" aria-hidden>
+          <span>Less</span>
+          {LEVELS.map((c) => (
+            <span key={c} className="size-[11px] rounded-[3px]" style={{ background: c }} />
+          ))}
+          <span>More</span>
+        </div>
+
+        {hovered && (
+          <div
+            className="pointer-events-none absolute z-50 min-w-[150px] -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-popover px-3 py-2 shadow-xl shadow-black/50"
+            style={{ left: hovered.x, top: hovered.y - 10 }}
+          >
+            <p className="text-[11px] text-muted-foreground">
+              {new Date(`${hovered.date}T00:00:00`).toLocaleDateString(undefined, {
+                weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+              })}
+            </p>
+            <p className="font-mono text-sm text-foreground">
+              {hovered.count.toLocaleString()}{' '}
+              <span className="text-[11px] text-muted-foreground">
+                {hovered.count === 1 ? label.replace(/s$/, '') : label}
               </span>
-              <span className="text-sm text-muted-foreground">{label} in {visiblePeriod}</span>
-            </div>
-            <p className="mt-3 font-mono text-[11px] text-muted-foreground">
-              {activeDays.toLocaleString()} active days · {maxStreak}d max streak
-              {availableYears.length <= 1 && ` · best day ${maxCount.toLocaleString()}`}
             </p>
           </div>
-
-          {/* Year selector — mono text buttons, underline for the active year */}
-          {availableYears.length > 1 && (
-            <div className="flex flex-wrap gap-4">
-              {availableYears.map(y => (
-                <button
-                  key={y}
-                  onClick={() => setSelectedYear(y)}
-                  className={cn(
-                    'border-b pb-1 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors',
-                    y === selectedYear
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground/60 hover:text-foreground',
-                  )}
-                >
-                  {y}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Heatmap Grid */}
-        <div ref={gridWrapRef} className="relative">
-          <div className="overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
-            <div style={{ minWidth: weeks.length * STRIDE + 36 }}>
-              {/* month labels */}
-              <div className="relative mb-1 h-4" style={{ paddingLeft: 30 }}>
-                {monthLabels.map(({ label, col }, i) => (
-                  <span key={i} className="absolute text-[11px] font-medium text-muted-foreground/80" style={{ left: col * STRIDE + 30 }}>
-                    {label}
-                  </span>
-                ))}
-              </div>
-              <div className="flex" style={{ gap: GAP }}>
-                {/* weekday labels */}
-                <div className="mr-1 flex flex-col pt-[1px]" style={{ gap: GAP }}>
-                  {DAYS.map((d, i) => (
-                    <div key={i} className="flex items-center justify-end pr-1 text-[10px] leading-none text-muted-foreground/70" style={{ height: CELL, width: 26 }}>
-                      {d}
-                    </div>
-                  ))}
-                </div>
-                {weeks.map((week, wi) => (
-                  <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
-                    {week.map((day, di) => {
-                      if (!day) return <div key={`empty-${di}`} style={{ width: CELL, height: CELL }} />;
-                      const lvl = levelFor(day.count, maxCount);
-                      return (
-                        <div
-                          key={day.date}
-                          className="rounded-[3px] transition-transform duration-100 hover:scale-125 hover:ring-1 hover:ring-primary/70"
-                          style={{
-                            width: CELL,
-                            height: CELL,
-                            backgroundColor: LEVELS[lvl],
-                            boxShadow: lvl >= 3 ? `0 0 8px -2px ${LEVELS[4]}` : undefined,
-                          }}
-                          onMouseEnter={(e) => {
-                            const rect = gridWrapRef.current?.getBoundingClientRect();
-                            if (!rect) return;
-                            setHovered({ date: day.date, count: day.count, x: e.clientX - rect.left, y: e.clientY - rect.top });
-                          }}
-                          onMouseMove={(e) => {
-                            const rect = gridWrapRef.current?.getBoundingClientRect();
-                            if (!rect) return;
-                            setHovered({ date: day.date, count: day.count, x: e.clientX - rect.left, y: e.clientY - rect.top });
-                          }}
-                          onMouseLeave={() => setHovered(null)}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Legend */}
-          <div className="mt-3 flex items-center justify-end gap-1.5 text-[10px] font-mono text-muted-foreground/70">
-            <span>Less</span>
-            {LEVELS.map((c, i) => (
-              <span key={i} className="rounded-[3px]" style={{ width: 11, height: 11, backgroundColor: c }} />
-            ))}
-            <span>More</span>
-          </div>
-
-          {/* Instant styled tooltip */}
-          {hovered && (
-            <div
-              className="pointer-events-none absolute z-50 -translate-x-1/2 -translate-y-full"
-              style={{ left: hovered.x, top: hovered.y - 10 }}
-            >
-              <div className="relative min-w-[150px] rounded-xl border border-primary/20 bg-popover/95 px-3 py-2 shadow-2xl shadow-black/50 backdrop-blur-md">
-                <p className="text-[11px] font-medium tracking-wide text-foreground">
-                  {new Date(`${hovered.date}T00:00:00`).toLocaleDateString(undefined, {
-                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
-                  })}
-                </p>
-                <p className="flex items-baseline gap-1 font-mono text-[13px] font-bold text-primary">
-                  {hovered.count.toLocaleString()}
-                  <span className="text-[10px] font-normal text-muted-foreground">
-                    {hovered.count === 1 ? label.replace(/s$/, '') : label}
-                  </span>
-                </p>
-                <span className="absolute left-1/2 top-full size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-b border-r border-primary/20 bg-popover/95" />
-              </div>
-            </div>
-          )}
-        </div>
+        )}
+      </div>
     </div>
   );
 }

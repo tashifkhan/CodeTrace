@@ -56,7 +56,7 @@ export function AppHeader({
   return (
     <header className={cn('mb-8', className)}>
       <div className="term-window">
-        <div className="term-bar flex-wrap gap-y-2">
+        <div className="term-bar">
           <span className="term-dot" style={{ background: 'var(--term-red)' }} />
           <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
           <span className="term-dot" style={{ background: 'var(--term-green)' }} />
@@ -75,7 +75,7 @@ export function AppHeader({
             >
               <Link to={backTo}>
                 <ArrowLeft data-icon="inline-start" />
-                {backLabel}
+                <span className="sr-only sm:not-sr-only">{backLabel}</span>
               </Link>
             </Button>
             <Button
@@ -85,7 +85,7 @@ export function AppHeader({
               className="font-mono text-xs text-muted-foreground hover:text-primary"
             >
               {copied ? <Check data-icon="inline-start" /> : <Share2 data-icon="inline-start" />}
-              {copied ? 'copied' : 'share'}
+              <span className="sr-only sm:not-sr-only" aria-live="polite">{copied ? 'copied' : 'share'}</span>
             </Button>
             {/* Auth entry point: account (userid + platform ids) when signed in, login otherwise */}
             {user ? (
@@ -97,7 +97,7 @@ export function AppHeader({
               >
                 <Link to="/account">
                   <UserCircle2 data-icon="inline-start" />
-                  account
+                  <span className="sr-only sm:not-sr-only">account</span>
                 </Link>
               </Button>
             ) : (
@@ -109,7 +109,7 @@ export function AppHeader({
               >
                 <Link to="/login">
                   <LogIn data-icon="inline-start" />
-                  login
+                  <span className="sr-only sm:not-sr-only">login</span>
                 </Link>
               </Button>
             )}
