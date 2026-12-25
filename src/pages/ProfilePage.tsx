@@ -234,7 +234,8 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
     queryKey: ['github-engineering', githubAccounts.join(',')],
     queryFn: async (): Promise<GitHubEngineering> => {
       const all = await Promise.all(githubAccounts.map(fetchGitHubEngineering))
-      return all.reduce((acc, e) => ({
+      return all.reduce<GitHubEngineering>((acc, e) => ({
+        incomplete: acc.incomplete || e.incomplete,
         prsTotal: acc.prsTotal + e.prsTotal,
         prsMerged: acc.prsMerged + e.prsMerged,
         prsOpen: acc.prsOpen + e.prsOpen,

@@ -19,6 +19,7 @@ import type {
   UnifiedProfile,
   UnifiedStats,
 } from '../types/unified'
+import { mayRecover } from '../lib/queryClient'
 import { asNumber, fetchUnifiedEnvelope, windowUnifiedHeatmap } from './unifiedClient'
 
 type LeetCodeStatsEnvelope = UnifiedEnvelope<UnifiedStats> & Partial<{
@@ -137,7 +138,10 @@ export async function fetchLeetCodeStats(username: string): Promise<LeetCodeData
   const profileData = profile.status === 'fulfilled'
     ? profile.value.profile ?? profileFromUnified(profile.value.data)
     : null
-  return normalizeLeetCodeStats(stats.value, profileData)
+  return {
+    ...normalizeLeetCodeStats(stats.value, profileData),
+    incomplete: profile.status === 'rejected' && mayRecover(profile.reason),
+  }
 }
 
 export async function fetchLeetCodeDetail(username: string): Promise<LeetCodeDetailData> {
@@ -161,6 +165,7 @@ export async function fetchLeetCodeDetail(username: string): Promise<LeetCodeDet
 
   return {
     ...normalizeLeetCodeStats(statsRes.value, profile),
+    incomplete: [profileRes, contestRes, badgesRes].some((r) => r.status === 'rejected' && mayRecover(r.reason)),
     githubUrl: profileData?.data.social.github ?? profileData?.githubUrl ?? null,
     twitterUrl: profileData?.data.social.twitter ?? profileData?.twitterUrl ?? null,
     linkedinUrl: profileData?.data.social.linkedin ?? profileData?.linkedinUrl ?? null,

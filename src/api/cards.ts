@@ -15,10 +15,11 @@ import type {
   UnifiedStats,
 } from '../types/unified'
 import { ALL_PLATFORMS, fetchUnifiedEnvelope } from './unifiedClient'
+import { mayRecover, type MaybeIncomplete } from '../lib/queryClient'
 
 export { ALL_PLATFORMS }
 
-type CardEndpoint = 'profile' | 'stats' | 'contests' | 'rating' | 'heatmap' | 'badges'
+export type CardEndpoint = 'profile' | 'stats' | 'contests' | 'rating' | 'heatmap' | 'badges'
 
 type CardEndpointData = {
   profile: UnifiedProfile
@@ -113,11 +114,20 @@ async function fetchCardEndpoint<T extends CardEndpoint>(
   endpoint: T,
 ): Promise<CardEndpointData[T]> {
   const envelope = await fetchUnifiedEnvelope<CardEndpointData[T]>(platform, username, endpoint)
-  return envelope.data
+  // A platform may send null for a figure it doesn't have. The pages expect the
+  // fallback's 0 or empty list there.
+  const fallback = endpointFallback(endpoint, username) as unknown as Record<string, unknown>
+  const data = { ...fallback, ...envelope.data } as Record<string, unknown>
+  for (const key of Object.keys(fallback)) data[key] ??= fallback[key]
+  return data as unknown as CardEndpointData[T]
 }
 
-async function fetchCardEndpoints(platform: Platform, username: string): Promise<CardEndpointData> {
+async function fetchCardEndpoints(
+  platform: Platform,
+  username: string,
+): Promise<CardEndpointData & MaybeIncomplete> {
   let successCount = 0
+  let incomplete = false
   let firstError: Error | null = null
   const entries = await Promise.all(
     CARD_ENDPOINTS.map(async (endpoint) => {
@@ -126,6 +136,7 @@ async function fetchCardEndpoints(platform: Platform, username: string): Promise
         successCount += 1
         return [endpoint, data] as const
       } catch (error) {
+        if (mayRecover(error)) incomplete = true
         if (!firstError) firstError = error instanceof Error ? error : new Error(String(error))
         return [endpoint, endpointFallback(endpoint, username)] as const
       }
@@ -134,7 +145,7 @@ async function fetchCardEndpoints(platform: Platform, username: string): Promise
 
   if (successCount === 0) throw firstError ?? new Error(`${platform} request failed`)
 
-  return Object.fromEntries(entries) as CardEndpointData
+  return { ...(Object.fromEntries(entries) as CardEndpointData), incomplete }
 }
 
 /**
