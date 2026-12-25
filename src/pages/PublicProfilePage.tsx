@@ -30,7 +30,7 @@ export function PublicProfilePage() {
 
   if (isLoading) return (
     <>
-      <SeoHead {...publicProfileMeta(profileUsername)} />
+      <SeoHead {...publicProfileMeta(profileUsername.toLowerCase())} />
       <ProfileState
         title={`Loading @${profileUsername}`}
         description="reading saved accounts"
@@ -40,7 +40,7 @@ export function PublicProfilePage() {
   )
   if (error) return (
     <>
-      <SeoHead {...publicProfileMeta(profileUsername)} />
+      <SeoHead {...publicProfileMeta(profileUsername.toLowerCase())} />
       <ProfileState
         title="Profile failed to load"
         description={(error as Error).message}

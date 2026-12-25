@@ -83,7 +83,9 @@ export function metaForPath(pathname) {
   const [first, second] = parts
   if (parts.length === 1 && first === 'app') return DASHBOARD_META
   if (parts.length === 2 && Object.hasOwn(PLATFORMS, first)) return statsMeta(first, second)
-  if (parts.length === 1 && !RESERVED.has(first) && /^[a-z0-9][a-z0-9_-]{2,29}$/.test(first)) return publicProfileMeta(first)
+  // Usernames are stored in lower case, and the app opens /Alice as alice.
+  const handle = first?.toLowerCase()
+  if (parts.length === 1 && !RESERVED.has(handle) && /^[a-z0-9][a-z0-9_-]{2,29}$/.test(handle)) return publicProfileMeta(handle)
   return HOME_META
 }
 

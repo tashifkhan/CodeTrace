@@ -72,6 +72,7 @@ test('a preview bot gets the page it asked for', () => {
     ['/gfg/first.last', 'first.last&#39;s GeeksforGeeks stats | CodeTrace', 'https://codetrace.xyz/gfg/first.last'],
     ['/gfg/a%20b', 'a b&#39;s GeeksforGeeks stats | CodeTrace', 'https://codetrace.xyz/gfg/a%20b'],
     ['/alice/', '@alice coding profile | CodeTrace', 'https://codetrace.xyz/alice'],
+    ['/Alice', '@alice coding profile | CodeTrace', 'https://codetrace.xyz/alice'],
     ['/app', 'Look up coding stats by username | CodeTrace', 'https://codetrace.xyz/app'],
   ]
   for (const [path, title, canonical] of cases) assert.deepEqual(preview(path), { title, canonical }, path)
