@@ -64,16 +64,49 @@ async function requestJson(url: string): Promise<unknown> {
   return payload
 }
 
-/** GET with one shared cache entry per URL. The dashboard, unified profile and
- *  detail pages read many of the same endpoints, often at the same moment. */
-export function getJson<T>(url: string): Promise<T> {
-  return queryClient.fetchQuery({
-    queryKey: ['http', url],
-    queryFn: () => requestJson(url),
-    staleTime: STATS_STALE_TIME,
-    retry: false, // the query that called this decides whether to retry
-  }) as Promise<T>
+/** The request worked but the body isn't what the caller can use. */
+class UnexpectedPayloadError extends Error {
+  readonly payload: unknown
+
+  constructor(payload: unknown) {
+    super('The stats API returned an unexpected response')
+    this.name = 'UnexpectedPayloadError'
+    this.payload = payload
+  }
 }
+
+/** GET with one shared cache entry per URL. The dashboard, unified profile and
+ *  detail pages read many of the same endpoints, often at the same moment.
+ *
+ *  `isValid` runs before the body is cached, so a bad body is requested again
+ *  next time. GitHub's /stats has two callers that read different fields, so a
+ *  body is also checked when it comes from the other caller's request. */
+export async function getJson<T>(url: string, isValid: (payload: unknown) => boolean): Promise<T> {
+  const queryKey = ['http', url]
+  try {
+    const payload = await queryClient.fetchQuery({
+      queryKey,
+      queryFn: async () => {
+        const body = await requestJson(url)
+        if (!isValid(body)) throw new UnexpectedPayloadError(body)
+        return body
+      },
+      staleTime: STATS_STALE_TIME,
+      retry: false, // the query that called this decides whether to retry
+    })
+    if (isValid(payload)) return payload as T
+    queryClient.removeQueries({ queryKey, exact: true })
+    throw new UnexpectedPayloadError(payload)
+  } catch (error) {
+    if (error instanceof UnexpectedPayloadError && isValid(error.payload)) return error.payload as T
+    throw error
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const hasUnifiedData = (payload: unknown) => isObject(payload) && isObject(payload.data)
 
 export async function fetchUnifiedEnvelope<T>(
   platform: Platform,
@@ -84,11 +117,7 @@ export async function fetchUnifiedEnvelope<T>(
   const handle = username.trim()
   if (!handle) throw new Error('username required')
 
-  const envelope = await getJson<UnifiedEnvelope<T>>(platformUrl(platform, handle, path, query))
-  if (!('data' in envelope)) {
-    throw new Error(`${platform} returned no unified data`)
-  }
-  return envelope
+  return getJson<UnifiedEnvelope<T>>(platformUrl(platform, handle, path, query), hasUnifiedData)
 }
 
 export async function fetchUnifiedData<T>(
