@@ -566,7 +566,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
   if (activeCount === 0) {
     return (
       <>
-        <SeoHead title="Profile" url="https://codetrace.xyz/profile" />
+        <SeoHead title="Profile" noindex />
         <div className="fade-in flex min-h-[60vh] items-center justify-center px-5">
         <div className="term-window scanlines w-full max-w-md">
           <div className="term-bar">
@@ -592,12 +592,9 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
   return (
     <>
-      <SeoHead
-        title={profileName}
-        description={`Unified developer profile for ${profileName}: coding stats across GitHub, LeetCode, Codeforces, and more.`}
-        url="https://codetrace.xyz/profile"
-        type="profile"
-      />
+      {/* A saved profile sets its own head. This one is whatever handles are in
+          the query string, so there's no single page to index. */}
+      {!owner && <SeoHead title={`${profileName}'s coding stats`} noindex />}
       <div className="fade-in px-5 pb-24 pt-8 md:px-8 md:pb-14 md:pt-12">
       <div className="mx-auto max-w-4xl">
 

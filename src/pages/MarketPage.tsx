@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { HOME_META } from '../../shared/seo.js'
 import { SeoHead } from '@/components/SeoHead'
 import {
   Copy, Check, ArrowRight, Activity
@@ -50,11 +51,7 @@ export function MarketPage() {
 
   return (
     <>
-      <SeoHead
-        title="CodeTrace | Your Unified Developer Footprint"
-        description="Stop pasting six different profile URLs. Aggregate your coding footprints, contest ratings, solved problems, and commit histories from 7 platforms into one sleek dashboard."
-        url="https://codetrace.xyz"
-      />
+      <SeoHead {...HOME_META} />
       <div className="relative min-h-screen bg-background text-foreground selection:bg-primary selection:text-background font-sans antialiased overflow-x-hidden">
 
       {/* Dynamic Grid Background Overlay */}

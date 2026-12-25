@@ -1,45 +1,52 @@
+import { useLayoutEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { DEFAULT_IMAGE, HOME_META, SITE_NAME, fullTitle, type PageMeta } from '../../shared/seo.js'
 
-const SITE_NAME = 'CodeTrace'
-const DEFAULT_DESC = 'Aggregate your coding stats from GitHub, LeetCode, Codeforces, GeeksForGeeks, CodeChef, HackerRank, and takeUforward in one place.'
-const DEFAULT_IMAGE = 'https://codetrace.xyz/og-image.png'
-const SITE_URL = 'https://codetrace.xyz'
-
-interface SeoHeadProps {
+interface SeoHeadProps extends Partial<PageMeta> {
   title: string
-  description?: string
-  image?: string
-  url?: string
-  type?: 'website' | 'profile'
+  /** For pages that shouldn't be in search results: errors, sign-in, settings. */
+  noindex?: boolean
 }
 
 export function SeoHead({
   title,
-  description = DEFAULT_DESC,
-  image = DEFAULT_IMAGE,
-  url = SITE_URL,
+  description = HOME_META.description,
+  url,
   type = 'website',
+  jsonLd,
+  noindex = false,
 }: SeoHeadProps) {
-  const fullTitle = title === SITE_NAME ? title : `${title} — ${SITE_NAME}`
+  const heading = fullTitle(title)
+
+  // index.html carries defaults for anything that doesn't run JavaScript.
+  // React adds head tags next to them instead of replacing them, so a page
+  // that sets its own has to clear the defaults.
+  useLayoutEffect(() => {
+    document.head.querySelectorAll('[data-default-head]').forEach((tag) => tag.remove())
+  }, [])
 
   return (
     <Helmet>
-      <title>{fullTitle}</title>
+      <title>{heading}</title>
       <meta name="description" content={description} />
+      <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
 
-      <meta property="og:title" content={fullTitle} />
+      <meta property="og:title" content={heading} />
       <meta property="og:description" content={description} />
-      <meta property="og:image" content={image} />
-      <meta property="og:url" content={url} />
+      <meta property="og:image" content={DEFAULT_IMAGE} />
       <meta property="og:type" content={type} />
       <meta property="og:site_name" content={SITE_NAME} />
 
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={fullTitle} />
+      <meta name="twitter:title" content={heading} />
       <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={image} />
+      <meta name="twitter:image" content={DEFAULT_IMAGE} />
 
-      <link rel="canonical" href={url} />
+      {url && !noindex && <meta property="og:url" content={url} />}
+      {url && !noindex && <link rel="canonical" href={url} />}
+      {jsonLd && !noindex && (
+        <script type="application/ld+json">{JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
+      )}
     </Helmet>
   )
 }

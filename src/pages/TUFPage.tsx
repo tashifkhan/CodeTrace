@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
+import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useTUFDetail, useTUFHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
@@ -51,7 +53,7 @@ export function TUFPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | takeUforward Profile`} url={`https://codetrace.xyz/tuf/${username}`} />
+      <SeoHead {...statsMeta('tuf', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -61,7 +63,7 @@ export function TUFPage() {
 
   if (error || !card) return (
     <>
-      <SeoHead title={`${username} | takeUforward Profile`} url={`https://codetrace.xyz/tuf/${username}`} />
+      <SeoHead {...statsMeta('tuf', username)} noindex={isMissingAccount(error)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -107,11 +109,7 @@ export function TUFPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${username} | takeUforward Profile`}
-        description={`takeUforward DSA progress for ${username}: sheet completion, topic breakdown, and streak tracking.`}
-        url={`https://codetrace.xyz/tuf/${username}`}
-      />
+      <SeoHead {...statsMeta('tuf', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

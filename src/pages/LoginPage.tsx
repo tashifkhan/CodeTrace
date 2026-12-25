@@ -54,7 +54,7 @@ export function LoginPage() {
 
   return (
     <>
-      <SeoHead title="Login — CodeTrace" description="Sign in to claim your userid and save your unified developer footprint." url="https://codetrace.xyz/login" />
+      <SeoHead title="Sign in" noindex />
       <div className="flex min-h-screen flex-col px-4 py-10 md:px-8">
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
         <nav className="mb-6 font-mono text-[11px]">
