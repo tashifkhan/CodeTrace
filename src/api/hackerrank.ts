@@ -151,7 +151,7 @@ export async function fetchHackerRankDetail(username: string): Promise<HackerRan
     fetchUnifiedEnvelope<UnifiedBadges>('hackerrank', username, 'badges') as Promise<HackerRankBadgesEnvelope>,
   ])
 
-  if (stats.status === 'rejected') throw new Error((stats.reason as Error).message)
+  if (stats.status === 'rejected') throw stats.reason
 
   const profileData = profileRes.status === 'fulfilled' ? profileRes.value : null
   const contestData = contestRes.status === 'fulfilled' ? contestRes.value : null
