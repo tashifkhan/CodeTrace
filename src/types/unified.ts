@@ -116,6 +116,8 @@ export interface UnifiedBadges {
 }
 
 export interface UnifiedCard {
+  /** Set when an endpoint failed and may work on the next visit. */
+  incomplete?: boolean
   platform: Platform
   username: string
   category: PlatformCategory

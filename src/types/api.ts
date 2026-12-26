@@ -1,3 +1,4 @@
+import type { MaybeIncomplete } from '../lib/queryClient'
 import type { UnifiedHeatmap, UnifiedProfile } from './unified';
 
 export type Platform = 'github' | 'leetcode' | 'codeforces' | 'gfg' | 'codechef' | 'hackerrank' | 'tuf';
@@ -141,7 +142,7 @@ export interface GitHubContributions {
   currentStreak: number;
 }
 
-export interface GitHubFullData {
+export interface GitHubFullData extends MaybeIncomplete {
   profile: UnifiedProfile;
   heatmap: UnifiedHeatmap;
   stats: {
@@ -164,7 +165,7 @@ export interface GitHubDetailData extends GitHubFullData {
 
 // ── LeetCode ──────────────────────────────────────────────────────────────
 
-export interface LeetCodeData {
+export interface LeetCodeData extends MaybeIncomplete {
   easySolved: number;
   mediumSolved: number;
   hardSolved: number;
@@ -227,7 +228,7 @@ export interface RatingPoint {
   oldRating: number;
 }
 
-export interface CodeforcesData {
+export interface CodeforcesData extends MaybeIncomplete {
   handle: string;
   rating: number | null;
   maxRating: number | null;
@@ -276,7 +277,7 @@ export interface GFGData {
   Hard: number;
 }
 
-export interface GFGProfileData {
+export interface GFGProfileData extends MaybeIncomplete {
   userName: string;
   profilePicture: string;
   institute: string;
@@ -359,7 +360,7 @@ export interface GFGHeatmapData {
 
 // ── CodeChef ──────────────────────────────────────────────────────────────
 
-export interface CodeChefProfileData {
+export interface CodeChefProfileData extends MaybeIncomplete {
   handle: string;
   profile: {
     profile: string | null;
@@ -432,7 +433,7 @@ export interface CodeChefDetailData extends CodeChefProfileData {
 
 // ── HackerRank ────────────────────────────────────────────────────────────
 
-export interface HackerRankData {
+export interface HackerRankData extends MaybeIncomplete {
   status: string;
   message: string;
   totalSolved: number;

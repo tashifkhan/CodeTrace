@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { AppFooter } from '@/components/AppFooter'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { useAuth } from '@/hooks/useAuth'
-import { signInWithGoogle } from '@/api/savedProfiles'
+import { signInReturnUrl } from '@/lib/shareUrl'
+import { signInWithGoogle, SupabaseLoadError } from '@/lib/supabase'
 import { ALL_PLATFORMS } from '@/api/unifiedClient'
 
 const PLATFORM_NAMES: Record<string, string> = {
@@ -32,6 +33,7 @@ export function LoginPage() {
   const { next } = useSearch({ from: '/login' })
   const [error, setError] = useState<string | null>(null)
   const [isSigningIn, setIsSigningIn] = useState(false)
+  const [needsReload, setNeedsReload] = useState(false)
 
   // Already signed in — continue to where the visitor was headed. `next` may
   // carry its own query string, so push the raw href.
@@ -45,9 +47,10 @@ export function LoginPage() {
     setError(null)
     setIsSigningIn(true)
     try {
-      await signInWithGoogle(`${window.location.origin}${next ?? '/account'}`)
+      await signInWithGoogle(signInReturnUrl())
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      setNeedsReload(err instanceof SupabaseLoadError)
       setIsSigningIn(false)
     }
   }
@@ -101,13 +104,13 @@ export function LoginPage() {
 
             <div className="mt-9">
               <Button
-                onClick={handleLogin}
+                onClick={needsReload ? () => window.location.reload() : handleLogin}
                 disabled={!isConfigured || isSigningIn}
                 size="lg"
                 className="w-full gap-2 font-mono text-sm shadow-lg shadow-primary/25 sm:w-auto sm:px-8"
               >
                 <LogIn data-icon="inline-start" />
-                {isSigningIn ? 'Opening Google…' : 'Continue with Google'}
+                {needsReload ? 'Reload the page' : isSigningIn ? 'Opening Google…' : 'Continue with Google'}
               </Button>
               {!isConfigured && (
                 <p className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">

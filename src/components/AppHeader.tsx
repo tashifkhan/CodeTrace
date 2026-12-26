@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Share2, Check, LogIn, UserCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
+import { shareUrl as currentShareUrl } from '@/lib/shareUrl'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   backTo?: string
   /** Label for the back action. */
   backLabel?: string
-  /** URL to share; defaults to the current location. */
+  /** URL to share; defaults to the current page without anything private. */
   shareUrl?: string
   /** Title passed to the native share sheet. */
   shareTitle?: string
@@ -28,11 +29,10 @@ export function AppHeader({
   className,
 }: Props) {
   const [copied, setCopied] = useState(false)
-  const { user } = useAuth()
+  const { user, loadFailed } = useAuth()
 
   const handleShare = async () => {
-    const url = shareUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
-    if (!url) return
+    const url = shareUrl ?? currentShareUrl()
 
     const copy = async () => {
       await navigator.clipboard.writeText(url)
@@ -87,8 +87,9 @@ export function AppHeader({
               {copied ? <Check data-icon="inline-start" /> : <Share2 data-icon="inline-start" />}
               <span className="sr-only sm:not-sr-only" aria-live="polite">{copied ? 'copied' : 'share'}</span>
             </Button>
-            {/* Auth entry point: account (userid + platform ids) when signed in, login otherwise */}
-            {user ? (
+            {/* Auth entry point: account (userid + platform ids) when signed in, login
+                when signed out, nothing when that is unknown */}
+            {loadFailed ? null : user ? (
               <Button
                 variant="ghost"
                 size="sm"
