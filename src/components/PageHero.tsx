@@ -8,7 +8,8 @@ import type { Platform } from '@/types/api'
 import { cn } from '@/lib/utils'
 
 interface HeroStat {
-  value: number
+  /** null when the platform reported no value, e.g. an unrated account. */
+  value: number | null
   label: string
   suffix?: string
 }
@@ -24,7 +25,7 @@ interface Props {
   avatarFallback?: string
   /** Extra badges to render after the platform badge (rank, stars, active badge…). */
   badges?: React.ReactNode
-  /** One or two headline figures shown on the right as an "at a glance" band. */
+  /** One or two headline figures shown on the right. The first one is tinted. */
   stats?: HeroStat[]
   /** Override the accent color (defaults to the platform brand color). */
   accent?: string
@@ -32,7 +33,7 @@ interface Props {
 
 /** Unified editorial masthead for every platform detail page: a platform-aura
  *  backed avatar, a platform badge + secondary badge row, a display title,
- *  an optional subtitle, and a right-side "at a glance" stat band. */
+ *  an optional subtitle, and one or two headline figures on the right. */
 export function PageHero({
   platform,
   title,
@@ -47,35 +48,26 @@ export function PageHero({
 
   return (
     <header className="rise-in relative pb-5">
-      {/* faint platform watermark in the corner */}
-      <PlatformIcon
-        platform={platform}
-        className="pointer-events-none absolute -top-6 right-0 size-28 opacity-[0.04]"
-        aria-hidden
-      />
-
       <div className="flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-center gap-4">
-          {avatarSrc && (
-            <div className="relative shrink-0">
-              <span
-                className="platform-aura rounded-2xl"
-                style={{ background: `radial-gradient(closest-side, ${accent}, transparent 75%)` }}
-                aria-hidden
-              />
-              <Avatar className="relative size-16 rounded-2xl">
-                <AvatarImage src={avatarSrc} alt={title} className="rounded-2xl" />
-                <AvatarFallback className="rounded-2xl">{fallback}</AvatarFallback>
-              </Avatar>
-            </div>
-          )}
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="relative shrink-0">
+            <span
+              className="platform-aura rounded-2xl"
+              style={{ background: `radial-gradient(closest-side, ${accent}, transparent 75%)` }}
+              aria-hidden
+            />
+            <Avatar className="relative size-16 rounded-2xl after:rounded-2xl">
+              <AvatarImage src={avatarSrc} alt={title} className="rounded-2xl" />
+              <AvatarFallback className="rounded-2xl font-pixel text-2xl">{fallback}</AvatarFallback>
+            </Avatar>
+          </div>
 
           <div className="min-w-0">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
               <BadgePill platform={platform} accent={accent} />
               {badges}
             </div>
-            <h1 className="truncate text-4xl font-display font-semibold tracking-tight text-foreground md:text-5xl">
+            <h1 className="truncate text-3xl font-display font-semibold tracking-tight text-foreground sm:text-4xl md:text-5xl">
               {title}
             </h1>
             {subtitle && (
@@ -85,15 +77,11 @@ export function PageHero({
         </div>
 
         {stats && stats.length > 0 && (
-          <div className="flex shrink-0 flex-col gap-1.5 sm:items-end">
-            <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground/50">
-              At a glance
-            </span>
-            <div className="stat-band grid w-full grid-cols-2 sm:w-auto sm:grid-flow-col sm:auto-cols-fr">
-              {stats.map((s) => (
-                <HeroStat key={s.label} stat={s} accent={accent} />
-              ))}
-            </div>
+          <div className="stat-band grid w-full shrink-0 grid-cols-2 gap-x-6 sm:w-auto sm:grid-flow-col sm:auto-cols-auto sm:grid-cols-none sm:gap-x-0">
+            {stats.map((s, i) => (
+              // Only the headline figure takes the platform color.
+              <HeroStat key={s.label} stat={s} accent={i === 0 ? accent : undefined} />
+            ))}
           </div>
         )}
       </div>
@@ -109,16 +97,16 @@ export function PageHero({
   )
 }
 
-function HeroStat({ stat, accent }: { stat: HeroStat; accent: string }) {
+function HeroStat({ stat, accent }: { stat: HeroStat; accent?: string }) {
   return (
     <div className="flex flex-col gap-1.5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
       <span
-        className="font-pixel text-[2.4rem] leading-none tracking-normal"
+        className="font-pixel text-[2.4rem] leading-none tracking-normal text-foreground"
         style={{ color: accent }}
       >
-        {stat.value.toLocaleString()}{stat.suffix}
+        {stat.value == null ? 'n/a' : `${stat.value.toLocaleString()}${stat.suffix ?? ''}`}
       </span>
-      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+      <span className="text-[11px] font-mono uppercase tracking-[0.12em] text-muted-foreground">
         {stat.label}
       </span>
     </div>
@@ -130,7 +118,7 @@ export function BadgePill({ platform, accent }: { platform: Platform; accent?: s
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border bg-background/40 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.18em]',
+        'inline-flex items-center gap-1.5 rounded-full border bg-background/40 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.12em]',
       )}
       style={{ color, borderColor: `color-mix(in srgb, ${color} 30%, transparent)` }}
     >

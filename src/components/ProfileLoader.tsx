@@ -76,7 +76,7 @@ export function ProfileLoader({ cards }: { cards: ProfileCard[] }) {
           <span className="term-dot" style={{ background: 'var(--term-amber)' }} />
           <span className="term-dot" style={{ background: 'var(--term-green)' }} />
           <span className="ml-2 truncate font-mono text-[11px] text-muted-foreground/80">
-            {allSettled ? '~/profile — ready' : '~/profile — fetching'}
+            {allSettled ? '~/profile: ready' : '~/profile: fetching'}
           </span>
         </div>
 
@@ -101,7 +101,7 @@ export function ProfileLoader({ cards }: { cards: ProfileCard[] }) {
               <span className="text-muted-foreground/30">{'░'.repeat(BLOCKS - filled)}</span>
               ]
             </span>
-            <span className="font-mono text-[10px] tabular-nums text-muted-foreground/60">{pct}%</span>
+            <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">{pct}%</span>
           </div>
 
           {/* Per-source status list */}
@@ -120,12 +120,12 @@ export function ProfileLoader({ cards }: { cards: ProfileCard[] }) {
                   <span
                     className={cn(
                       'min-w-0 flex-1 truncate transition-colors',
-                      c.isLoading ? 'text-muted-foreground/70' : 'text-foreground',
+                      c.isLoading ? 'text-muted-foreground/80' : 'text-foreground',
                     )}
                     style={c.isError ? undefined : { color: c.isLoading ? undefined : PLATFORM_COLORS[c.platform] }}
                   >
                     {label}
-                    <span className="ml-1.5 text-muted-foreground/40">@{c.username}</span>
+                    <span className="ml-1.5 text-muted-foreground/80">@{c.username}</span>
                   </span>
                   {c.isLoading ? (
                     <span
