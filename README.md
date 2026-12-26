@@ -128,6 +128,8 @@ supabase link --project-ref <project-ref>
 supabase db push
 ```
 
+Supabase pauses free projects after a week with little database activity, which takes sign-in and saved username pages down. `api/keepalive.js` reads both tables four times a day through the crons in `vercel.json`. It needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel production environment. If the project is paused anyway, resume it from the Supabase dashboard within a year. Only a paid plan rules out pausing.
+
 Supabase Auth redirect allow-list entries should include your app URL and `/onboarding` callback target, for example:
 
 ```text
