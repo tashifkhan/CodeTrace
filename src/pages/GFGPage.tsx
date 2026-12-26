@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { statsMeta } from '../../shared/seo.js'
 import { useGFGStats, useGFGProfile, useGFGHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
 import { ActivityFilterBar } from '../components/ActivityFilterBar'
@@ -57,7 +58,7 @@ export function GFGPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | GeeksForGeeks Profile`} url={`https://codetrace.xyz/gfg/${username}`} />
+      <SeoHead {...statsMeta('gfg', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -67,7 +68,7 @@ export function GFGPage() {
 
   if (statsError || !stats) return (
     <>
-      <SeoHead title={`${username} | GeeksForGeeks Profile`} url={`https://codetrace.xyz/gfg/${username}`} />
+      <SeoHead {...statsMeta('gfg', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -103,11 +104,7 @@ export function GFGPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${username} | GeeksForGeeks Profile`}
-        description={`GeeksForGeeks stats for ${username}: problems solved, coding score, and DSA progress.`}
-        url={`https://codetrace.xyz/gfg/${username}`}
-      />
+      <SeoHead {...statsMeta('gfg', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 
