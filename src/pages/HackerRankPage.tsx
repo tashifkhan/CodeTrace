@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
+import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useHackerRankDetail, useHackerRankHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
@@ -58,7 +60,7 @@ export function HackerRankPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | HackerRank Profile`} url={`https://codetrace.xyz/hackerrank/${username}`} />
+      <SeoHead {...statsMeta('hackerrank', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -68,7 +70,7 @@ export function HackerRankPage() {
 
   if (error || !data) return (
     <>
-      <SeoHead title={`${username} | HackerRank Profile`} url={`https://codetrace.xyz/hackerrank/${username}`} />
+      <SeoHead {...statsMeta('hackerrank', username)} noindex={isMissingAccount(error)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -125,11 +127,7 @@ export function HackerRankPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${username} | HackerRank Profile`}
-        description={`HackerRank stats for ${username}: badges, certifications, and solved problems.`}
-        url={`https://codetrace.xyz/hackerrank/${username}`}
-      />
+      <SeoHead {...statsMeta('hackerrank', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

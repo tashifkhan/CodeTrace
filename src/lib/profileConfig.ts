@@ -1,5 +1,6 @@
 import type { Platform, Usernames } from '@/types/api'
 import { splitAccounts } from '@/lib/utils'
+import { RESERVED } from '../../shared/seo.js'
 
 export type ProfileConfig = Partial<Record<Platform, string[]>>
 
@@ -13,11 +14,6 @@ export const EMPTY_USERNAMES: Usernames = {
   tuf: '',
 }
 
-export const RESERVED_PROFILE_USERNAMES = new Set([
-  'account', 'api', 'app', 'auth', 'codechef', 'codeforces', 'dashboard', 'docs',
-  'gfg', 'github', 'hackerrank', 'leetcode', 'link', 'links', 'login', 'logout',
-  'me', 'onboarding', 'profile', 's', 'settings', 'share', 'tuf', 'u', 'username',
-])
 
 export function normalizeProfileUsername(value: string) {
   return value.trim().toLowerCase()
@@ -28,7 +24,7 @@ export function validateProfileUsername(value: string) {
   if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)) {
     return 'Use 3-30 lowercase letters, numbers, underscores, or hyphens.'
   }
-  if (RESERVED_PROFILE_USERNAMES.has(username)) {
+  if (RESERVED.has(username)) {
     return 'That username is reserved.'
   }
   return null

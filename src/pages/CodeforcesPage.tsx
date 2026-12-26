@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
+import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useCodeforcesDetail, useCodeforcesHeatmap, useUpcomingContests } from '../hooks/usePlatform'
 import { RatingChart } from '../components/RatingChart'
@@ -51,7 +53,7 @@ export function CodeforcesPage() {
 
   if (isLoading) return (
     <>
-      <SeoHead title={`${username} | Codeforces Profile`} url={`https://codetrace.xyz/codeforces/${username}`} />
+      <SeoHead {...statsMeta('codeforces', username)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <div className="mt-6"><DetailSkeleton /></div>
@@ -61,7 +63,7 @@ export function CodeforcesPage() {
 
   if (error || !data) return (
     <>
-      <SeoHead title={`${username} | Codeforces Profile`} url={`https://codetrace.xyz/codeforces/${username}`} />
+      <SeoHead {...statsMeta('codeforces', username)} noindex={isMissingAccount(error)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
@@ -90,11 +92,7 @@ export function CodeforcesPage() {
 
   return (
     <>
-      <SeoHead
-        title={`${data.handle} | Codeforces Profile`}
-        description={`Codeforces stats for ${data.handle}: contest rating, rank, and performance history.`}
-        url={`https://codetrace.xyz/codeforces/${data.handle}`}
-      />
+      <SeoHead {...statsMeta('codeforces', data.handle)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
       <AppHeader />
 

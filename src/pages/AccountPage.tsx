@@ -149,7 +149,7 @@ export function AccountPage() {
   if (isLoading || !user || !loaded) {
     return (
       <>
-        <SeoHead title="Account — CodeTrace" />
+        <SeoHead title="Account" noindex />
         <div className="px-4 py-12 md:px-8">
           <div className="mx-auto max-w-3xl">
             <Skeleton className="h-72 w-full" />
@@ -161,7 +161,7 @@ export function AccountPage() {
 
   return (
     <>
-      <SeoHead title="Account — CodeTrace" description="Manage your userid and platform accounts." url="https://codetrace.xyz/account" />
+      <SeoHead title="Account" noindex />
       <div className="px-4 py-12 md:px-8">
       <div className="mx-auto max-w-3xl">
         <AppHeader backTo="/app" backLabel="dashboard" shareUrl={publicUrl ?? undefined} shareTitle="CodeTrace profile" />
