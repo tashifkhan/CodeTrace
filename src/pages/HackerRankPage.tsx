@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
 import { statsMeta } from '../../shared/seo.js'
 import { ExternalLink } from 'lucide-react'
 import { useHackerRankDetail, useHackerRankHeatmap } from '../hooks/usePlatform'
@@ -69,7 +70,7 @@ export function HackerRankPage() {
 
   if (error || !data) return (
     <>
-      <SeoHead {...statsMeta('hackerrank', username)} />
+      <SeoHead {...statsMeta('hackerrank', username)} noindex={isMissingAccount(error)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError

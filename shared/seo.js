@@ -14,13 +14,21 @@ export const HOME_META = {
   type: 'website',
 }
 
+export const DASHBOARD_META = {
+  title: 'Look up coding stats by username',
+  description:
+    'Enter usernames for GitHub, LeetCode, Codeforces, GeeksforGeeks, CodeChef, HackerRank or takeUforward and see ratings, solved problems and activity together.',
+  url: `${SITE_URL}/app`,
+  type: 'website',
+}
+
 const PLATFORMS = {
   github: { name: 'GitHub', covers: 'contributions, repositories, stars and languages', profile: (u) => `https://github.com/${u}` },
   leetcode: { name: 'LeetCode', covers: 'solved problems, contest rating and submission calendar', profile: (u) => `https://leetcode.com/u/${u}` },
   codeforces: { name: 'Codeforces', covers: 'rating history, rank and contests', profile: (u) => `https://codeforces.com/profile/${u}` },
   gfg: { name: 'GeeksforGeeks', covers: 'problems solved, coding score and activity', profile: (u) => `https://www.geeksforgeeks.org/user/${u}/` },
   codechef: { name: 'CodeChef', covers: 'rating history, stars and contests', profile: (u) => `https://www.codechef.com/users/${u}` },
-  hackerrank: { name: 'HackerRank', covers: 'badges, certificates and activity', profile: (u) => `https://www.hackerrank.com/profile/${u}` },
+  hackerrank: { name: 'HackerRank', covers: 'badges, solved problems and activity', profile: (u) => `https://www.hackerrank.com/profile/${u}` },
   tuf: { name: 'takeUforward', covers: 'DSA sheet progress and solved problems', profile: (u) => `https://takeuforward.org/profile/${u}` },
 }
 
@@ -73,6 +81,7 @@ export function metaForPath(pathname) {
     return HOME_META
   }
   const [first, second] = parts
+  if (parts.length === 1 && first === 'app') return DASHBOARD_META
   if (parts.length === 2 && Object.hasOwn(PLATFORMS, first)) return statsMeta(first, second)
   if (parts.length === 1 && !RESERVED.has(first) && /^[a-z0-9][a-z0-9_-]{2,29}$/.test(first)) return publicProfileMeta(first)
   return HOME_META

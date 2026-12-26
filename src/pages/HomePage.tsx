@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Link2, LogIn, UserCircle2 } from 'lucide-react'
 import { SeoHead } from '@/components/SeoHead'
+import { DASHBOARD_META } from '../../shared/seo.js'
 import { useQueryStates, parseAsString } from 'nuqs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -125,11 +126,7 @@ export function HomePage() {
 
   return (
     <>
-      <SeoHead
-        title="Look up coding stats by username"
-        description="Enter usernames for GitHub, LeetCode, Codeforces, GeeksforGeeks, CodeChef, HackerRank or takeUforward and see ratings, solved problems and activity together."
-        url="https://codetrace.xyz/app"
-      />
+      <SeoHead {...DASHBOARD_META} />
       <div className="px-4 py-12 md:px-8">
       <div className="mx-auto max-w-5xl">
 

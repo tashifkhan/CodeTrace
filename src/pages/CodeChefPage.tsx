@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { SeoHead } from '@/components/SeoHead'
+import { isMissingAccount } from '@/lib/missingAccount'
 import { statsMeta } from '../../shared/seo.js'
 import { useCodeChefStats, useCodeChefRating, useCodeChefHeatmap } from '../hooks/usePlatform'
 import { UniversalHeatmap } from '../components/UniversalHeatmap'
@@ -64,7 +65,7 @@ export function CodeChefPage() {
 
   if (allErrors || !profileData || !ratingData || !heatmapData) return (
     <>
-      <SeoHead {...statsMeta('codechef', username)} />
+      <SeoHead {...statsMeta('codechef', username)} noindex={isMissingAccount(allErrors)} />
       <div className="mx-auto max-w-5xl px-4 py-8">
         <AppHeader />
         <DetailError
