@@ -1,19 +1,23 @@
-import { createRouter, createRoute, createRootRoute, Outlet } from '@tanstack/react-router'
+import { createRouter, createRoute, createRootRoute, lazyRouteComponent, Outlet } from '@tanstack/react-router'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
-import { HomePage } from '@/pages/HomePage'
-import { GitHubPage } from '@/pages/GitHubPage'
-import { LeetCodePage } from '@/pages/LeetCodePage'
-import { CodeforcesPage } from '@/pages/CodeforcesPage'
-import { GFGPage } from '@/pages/GFGPage'
-import { CodeChefPage } from '@/pages/CodeChefPage'
-import { HackerRankPage } from '@/pages/HackerRankPage'
-import { TUFPage } from '@/pages/TUFPage'
-import { ProfilePage } from '@/pages/ProfilePage'
-import { MarketPage } from '@/pages/MarketPage'
-import { LoginPage } from '@/pages/LoginPage'
-import { AccountPage } from '@/pages/AccountPage'
-import { PublicProfilePage } from '@/pages/PublicProfilePage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
+import { DetailPending, RoutePending } from '@/components/RoutePending'
+
+// Each page is its own chunk. lazyRouteComponent also reloads once when a chunk
+// is gone because a new version was deployed while the tab was open.
+const HomePage = lazyRouteComponent(() => import('@/pages/HomePage'), 'HomePage')
+const GitHubPage = lazyRouteComponent(() => import('@/pages/GitHubPage'), 'GitHubPage')
+const LeetCodePage = lazyRouteComponent(() => import('@/pages/LeetCodePage'), 'LeetCodePage')
+const CodeforcesPage = lazyRouteComponent(() => import('@/pages/CodeforcesPage'), 'CodeforcesPage')
+const GFGPage = lazyRouteComponent(() => import('@/pages/GFGPage'), 'GFGPage')
+const CodeChefPage = lazyRouteComponent(() => import('@/pages/CodeChefPage'), 'CodeChefPage')
+const HackerRankPage = lazyRouteComponent(() => import('@/pages/HackerRankPage'), 'HackerRankPage')
+const TUFPage = lazyRouteComponent(() => import('@/pages/TUFPage'), 'TUFPage')
+const ProfilePage = lazyRouteComponent(() => import('@/pages/ProfilePage'), 'ProfilePage')
+const MarketPage = lazyRouteComponent(() => import('@/pages/MarketPage'), 'MarketPage')
+const LoginPage = lazyRouteComponent(() => import('@/pages/LoginPage'), 'LoginPage')
+const AccountPage = lazyRouteComponent(() => import('@/pages/AccountPage'), 'AccountPage')
+const PublicProfilePage = lazyRouteComponent(() => import('@/pages/PublicProfilePage'), 'PublicProfilePage')
+const NotFoundPage = lazyRouteComponent(() => import('@/pages/NotFoundPage'), 'NotFoundPage')
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -39,42 +43,49 @@ export const githubRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/github/$username',
   component: GitHubPage,
+  pendingComponent: DetailPending,
 })
 
 export const leetcodeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/leetcode/$username',
   component: LeetCodePage,
+  pendingComponent: DetailPending,
 })
 
 export const codeforcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/codeforces/$username',
   component: CodeforcesPage,
+  pendingComponent: DetailPending,
 })
 
 export const gfgRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/gfg/$username',
   component: GFGPage,
+  pendingComponent: DetailPending,
 })
 
 export const codechefRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/codechef/$username',
   component: CodeChefPage,
+  pendingComponent: DetailPending,
 })
 
 export const hackerrankRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/hackerrank/$username',
   component: HackerRankPage,
+  pendingComponent: DetailPending,
 })
 
 export const tufRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/tuf/$username',
   component: TUFPage,
+  pendingComponent: DetailPending,
 })
 
 export const profileRoute = createRoute({
@@ -142,6 +153,13 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultNotFoundComponent: NotFoundPage,
+  defaultPendingComponent: RoutePending,
+  // Keep the current page up briefly before showing the pending frame, and drop
+  // the frame as soon as the code arrives.
+  defaultPendingMs: 150,
+  defaultPendingMinMs: 0,
+  // Fetch a page's code on hover, focus or touch.
+  defaultPreload: 'intent',
 })
 
 declare module '@tanstack/react-router' {

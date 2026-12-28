@@ -50,7 +50,30 @@ export default defineConfig({
       },
     },
   },
-  optimizeDeps: {
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Changes only when these packages are upgraded, so returning
+            // visitors keep it cached across deploys.
+            {
+              name: 'vendor',
+              test: /node_modules\/(react|react-dom|scheduler|@tanstack)\//,
+              priority: 2,
+            },
+            // UI shared by the stats pages. Without this each icon and small
+            // component becomes its own request.
+            {
+              name: 'stats-ui',
+              test: /src\/(components|api|hooks|lib)\/|node_modules\/(lucide-react|@radix-ui|@icons-pack)\//,
+              minShareCount: 5,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
   },
   resolve: {
     alias: {

@@ -1,14 +1,10 @@
-import { useMemo, useState, useRef, useEffect, cloneElement } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { SeoHead } from '@/components/SeoHead'
 import { useQueryStates, parseAsString } from 'nuqs'
 import { useQuery } from '@tanstack/react-query'
-import { ActivityCalendar, type Activity } from 'react-activity-calendar'
-import {
-  LineChart, Line, XAxis, YAxis, Tooltip,
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-} from 'recharts'
+import type { Activity } from 'react-activity-calendar'
 import { Flame, Award, Link2, LogIn, UserCircle2 } from 'lucide-react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { CatchBoundary, lazyRouteComponent, Link, useNavigate } from '@tanstack/react-router'
 
 import type { Platform, Usernames } from '@/types/api'
 import type { PlatformCategory } from '@/types/unified'
@@ -63,6 +59,9 @@ const DIFFICULTY_TONES = {
 // Grayscale-to-indigo tones for the language distribution band.
 const LANG_TONES = ['#e6e6ea', '#9aa0c7', '#7c83ff', '#5a5f9e', '#41456f', '#2e3050']
 
+// Calendar plus its month labels and legend row.
+const HEATMAP_HEIGHT = 162
+
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
 // Typed link component for platform detail pages — TanStack Router requires
@@ -86,53 +85,26 @@ function PlatformLink({ platform, username, children, className }: {
   }
 }
 
-// Measures its own width via ResizeObserver and hands an explicit pixel width
-// to the chart. recharts' ResponsiveContainer measures 0 under React 19
-// StrictMode's double-mount and stays blank, so we size charts ourselves.
-function MeasuredChart({ height, children }: {
-  height: number
-  children: (width: number) => React.ReactNode
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = (w: number) => { if (w > 0) setWidth(w) }
-    update(el.getBoundingClientRect().width)
-    const ro = new ResizeObserver((entries) => update(entries[0].contentRect.width))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return (
-    <div ref={ref} className="w-full" style={{ height }}>
-      {width > 0 ? children(width) : null}
-    </div>
-  )
-}
+// recharts and the calendar are only needed once stats arrive, so they load
+// beside the API calls instead of ahead of them.
+const loadCharts = () => import('@/components/ProfileCharts')
+const EngagementRadar = lazyRouteComponent(loadCharts, 'EngagementRadar')
+const RatingLine = lazyRouteComponent(loadCharts, 'RatingLine')
+const ActivityHeatmap = lazyRouteComponent(() => import('@/components/ActivityHeatmap'), 'ActivityHeatmap')
 
-// Custom radar axis label: anchor + offset based on the vertex position so
-// adjacent platform names don't overlap the plot.
-function PolarTick(props: {
-  x?: number; y?: number; cx?: number; cy?: number; payload?: { value?: string }
-}) {
-  const { x = 0, y = 0, cx = 0, cy = 0, payload } = props
-  const dx = x - cx
-  const dy = y - cy
-  const anchor = Math.abs(dx) < 14 ? 'middle' : dx > 0 ? 'start' : 'end'
-  const ox = anchor === 'start' ? 6 : anchor === 'end' ? -6 : 0
-  const oy = dy < -4 ? -6 : dy > 4 ? 12 : 4
+/** Reserves the chart's height up front so nothing below it moves. */
+function ChartSlot({ height, children }: { height: number; children: React.ReactNode }) {
   return (
-    <text
-      x={x + ox}
-      y={y + oy}
-      textAnchor={anchor}
-      fontSize={10}
-      fontFamily="JetBrains Mono, monospace"
-      fill="#8a8a92"
-    >
-      {payload?.value}
-    </text>
+    <div style={{ minHeight: height }}>
+      <CatchBoundary
+        getResetKey={() => 'chart'}
+        errorComponent={() => (
+          <p className="font-mono text-[11px] text-muted-foreground">This chart failed to load.</p>
+        )}
+      >
+        <Suspense fallback={null}>{children}</Suspense>
+      </CatchBoundary>
+    </div>
   )
 }
 
@@ -210,9 +182,17 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
     tuf: parseAsString.withDefault(''),
   })
 
-  const profileUsernames = savedUsernames ?? { ...EMPTY_USERNAMES, ...query }
+  const profileUsernames = useMemo(
+    () => savedUsernames ?? { ...EMPTY_USERNAMES, ...query },
+    [savedUsernames, query],
+  )
 
   const { cards, loaded, isLoading, activeCount } = useProfileCards(profileUsernames)
+
+  useEffect(() => {
+    void EngagementRadar.preload?.()
+    void ActivityHeatmap.preload?.()
+  }, [])
 
   const activeHandles = useMemo(
     () => cards.map((c) => [c.platform, c.username] as [Platform, string]),
@@ -262,7 +242,6 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
       }), { prsTotal: 0, prsMerged: 0, prsOpen: 0, stars: 0, orgs: 0 })
     },
     enabled: githubAccounts.length > 0,
-    staleTime: 45 * 60 * 1000,
   })
 
   const devStats = useMemo(() => {
@@ -463,7 +442,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
   const { unifiedHeatmap, breakdownByDate } = useMemo(() => {
     const dateMap = new Map<string, number>()
     // date -> [{ platform, username, count }] for the per-account hover breakdown
-    const breakdown = new Map<string, { platform: string; username: string; count: number }[]>()
+    const breakdown = new Map<string, { platform: Platform; username: string; count: number }[]>()
     heatCards.forEach((c) =>
       c.heatmap.dailyContributions.forEach((d) => {
         if (d.count <= 0) return
@@ -508,10 +487,6 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
     : heatSource === 'github'
       ? '{{count}} contributions on GitHub'
       : '{{count}} contributions across all platforms'
-
-  // ── Heatmap hover tooltip ─────────────────────────────────────
-  const heatmapRef = useRef<HTMLDivElement>(null)
-  const [hoveredDay, setHoveredDay] = useState<{ activity: Activity; x: number; y: number } | null>(null)
 
   // ── Profile source ───────────────────────────────────────────
   const profileSource = useMemo(
@@ -769,44 +744,9 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               {radarData.length > 0 && (
                 <div className="min-w-0">
                   <MicroLabel>Relative engagement</MicroLabel>
-                  <MeasuredChart height={260}>
-                    {(width) => (
-                      <RadarChart
-                        width={width}
-                        height={260}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius="66%"
-                        data={radarData}
-                        margin={{ top: 16, right: 42, bottom: 16, left: 42 }}
-                      >
-                        <PolarGrid stroke="rgba(255,255,255,0.09)" />
-                        <PolarAngleAxis dataKey="subject" tick={<PolarTick />} />
-                        <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                        <Radar
-                          dataKey="value"
-                          stroke="var(--color-primary)"
-                          strokeWidth={1.5}
-                          fill="var(--color-primary)"
-                          fillOpacity={0.16}
-                        />
-                        <Tooltip
-                          content={({ payload }) => {
-                            if (!payload?.length) return null
-                            const d = payload[0].payload
-                            return (
-                              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
-                                <p className="font-medium">{d.subject}</p>
-                                <p className="font-mono text-muted-foreground">
-                                  {d.label} <span className="text-primary">{d.raw.toLocaleString()}</span>
-                                </p>
-                              </div>
-                            )
-                          }}
-                        />
-                      </RadarChart>
-                    )}
-                  </MeasuredChart>
+                  <ChartSlot height={260}>
+                    <EngagementRadar data={radarData} />
+                  </ChartSlot>
                 </div>
               )}
             </div>
@@ -878,42 +818,9 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
                   {row.points && (
                     <div className="mt-4">
-                      <MeasuredChart height={84}>
-                        {(width) => (
-                          <LineChart
-                            width={width}
-                            height={84}
-                            data={row.points!}
-                            margin={{ top: 6, right: 2, bottom: 2, left: 2 }}
-                          >
-                            <XAxis dataKey="i" hide />
-                            <YAxis domain={['auto', 'auto']} hide />
-                            <Tooltip
-                              content={({ payload }) => {
-                                if (!payload?.length) return null
-                                const d = payload[0].payload
-                                return (
-                                  <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
-                                    <p className="max-w-[200px] truncate text-muted-foreground">{d.name}</p>
-                                    <p className="font-mono font-bold text-foreground">{d.rating}</p>
-                                  </div>
-                                )
-                              }}
-                            />
-                            <Line
-                              type="monotone"
-                              dataKey="rating"
-                              stroke={row.color}
-                              strokeWidth={1.5}
-                              strokeOpacity={0.9}
-                              // sparse histories (even a single contest) render as
-                              // visible points; dense ones as a clean line
-                              dot={row.points!.length <= 12 ? { r: 2.5, fill: row.color, strokeWidth: 0 } : false}
-                              activeDot={{ r: 3, fill: row.color, strokeWidth: 0 }}
-                            />
-                          </LineChart>
-                        )}
-                      </MeasuredChart>
+                      <ChartSlot height={84}>
+                        <RatingLine points={row.points} color={row.color} />
+                      </ChartSlot>
                     </div>
                   )}
                 </div>
@@ -1165,85 +1072,18 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               ))}
           </div>
 
-          <div ref={heatmapRef} className="relative">
-            <div className="-mx-2 overflow-x-auto px-2 pb-2">
-              {isLoading ? (
-                <Skeleton className="h-32 w-full" />
-              ) : (
-                <ActivityCalendar
-                  data={unifiedHeatmap}
-                  theme={{ dark: ['#101015', '#252750', '#3f43a8', '#5b60e0', '#7c83ff'] }}
-                  colorScheme="dark"
-                  blockSize={12}
-                  blockMargin={4}
-                  blockRadius={3}
-                  fontSize={11}
-                  labels={{ totalCount: heatCountLabel }}
-                  renderBlock={(block, activity) =>
-                    cloneElement(block, {
-                      onMouseEnter: (e: React.MouseEvent) => {
-                        const rect = heatmapRef.current?.getBoundingClientRect()
-                        if (!rect) return
-                        setHoveredDay({ activity, x: e.clientX - rect.left, y: e.clientY - rect.top })
-                      },
-                      onMouseMove: (e: React.MouseEvent) => {
-                        const rect = heatmapRef.current?.getBoundingClientRect()
-                        if (!rect) return
-                        setHoveredDay({ activity, x: e.clientX - rect.left, y: e.clientY - rect.top })
-                      },
-                      onMouseLeave: () => setHoveredDay(null),
-                      style: { cursor: 'pointer' },
-                    })
-                  }
-                />
-              )}
-            </div>
-
-            {/* Custom instant tooltip — date + per-platform breakdown */}
-            {hoveredDay && (() => {
-              const { activity, x, y } = hoveredDay
-              const dateLabel = new Date(`${activity.date}T00:00:00`).toLocaleDateString(undefined, {
-                weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
-              })
-              const parts = breakdownByDate.get(activity.date) ?? []
-              return (
-                <div
-                  className="pointer-events-none absolute z-50 -translate-x-1/2 -translate-y-full"
-                  style={{ left: x, top: y - 10 }}
-                >
-                  <div className="relative min-w-[170px] rounded-xl border border-primary/20 bg-popover/95 px-3 py-2.5 shadow-2xl shadow-black/50 backdrop-blur-md">
-                    <p className="text-[11px] font-medium tracking-wide text-foreground">{dateLabel}</p>
-                    <p className="mb-2 flex items-baseline gap-1 font-mono text-[13px] font-bold text-primary">
-                      {activity.count}
-                      <span className="text-[10px] font-normal text-muted-foreground">
-                        contribution{activity.count === 1 ? '' : 's'}
-                      </span>
-                    </p>
-                    {parts.length ? (
-                      <div className="space-y-1">
-                        {parts.map((p) => (
-                          <div key={`${p.platform}-${p.username}`} className="flex items-center justify-between gap-4 text-[11px]">
-                            <span className="flex items-center gap-1.5" style={{ color: PLATFORM_COLORS[p.platform] }}>
-                              <PlatformIcon platform={p.platform as Platform} className="size-3" />
-                              {PLATFORM_LABELS[p.platform] ?? p.platform}
-                              {multiPlatforms.has(p.platform) && (
-                                <span className="font-mono text-[9px] opacity-70">{p.username}</span>
-                              )}
-                            </span>
-                            <span className="font-mono tabular-nums text-muted-foreground">{p.count}</span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-muted-foreground/60">No activity</p>
-                    )}
-                    {/* arrow */}
-                    <span className="absolute left-1/2 top-full size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-b border-r border-primary/20 bg-popover/95" />
-                  </div>
-                </div>
-              )
-            })()}
-          </div>
+          <ChartSlot height={HEATMAP_HEIGHT}>
+            {isLoading ? (
+              <Skeleton className="w-full" style={{ height: HEATMAP_HEIGHT }} />
+            ) : (
+              <ActivityHeatmap
+                data={unifiedHeatmap}
+                breakdownByDate={breakdownByDate}
+                multiPlatforms={multiPlatforms}
+                countLabel={heatCountLabel}
+              />
+            )}
+          </ChartSlot>
         </section>
 
         {/* ── Colophon + common footer ──────────────────────── */}
