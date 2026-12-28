@@ -133,7 +133,7 @@ export async function fetchLeetCodeStats(username: string): Promise<LeetCodeData
     fetchLeetCodeProfileEnvelope(username),
   ])
 
-  if (stats.status === 'rejected') throw new Error((stats.reason as Error).message)
+  if (stats.status === 'rejected') throw stats.reason
   const profileData = profile.status === 'fulfilled'
     ? profile.value.profile ?? profileFromUnified(profile.value.data)
     : null
@@ -148,7 +148,7 @@ export async function fetchLeetCodeDetail(username: string): Promise<LeetCodeDet
     fetchUnifiedEnvelope<UnifiedBadges>('leetcode', username, 'badges') as Promise<LeetCodeBadgesEnvelope>,
   ])
 
-  if (statsRes.status === 'rejected') throw new Error((statsRes.reason as Error).message)
+  if (statsRes.status === 'rejected') throw statsRes.reason
 
   const profileData = profileRes.status === 'fulfilled' ? profileRes.value : null
   const contestData = contestRes.status === 'fulfilled' ? contestRes.value : null

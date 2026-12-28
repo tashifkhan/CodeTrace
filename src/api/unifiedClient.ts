@@ -1,5 +1,6 @@
 import type { Platform } from '../types/api'
 import type { UnifiedEnvelope, UnifiedHeatmap } from '../types/unified'
+import { HttpError, STATS_STALE_TIME, queryClient } from '../lib/queryClient'
 
 const env = import.meta.env
 
@@ -40,23 +41,38 @@ export function platformUrl(
   return `${PLATFORM_BASE[platform]}/${handle}${suffix}${queryString(query)}`
 }
 
-async function getJson(url: string) {
+async function requestJson(url: string): Promise<unknown> {
   const res = await fetch(url)
   const payload = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 429) {
       const retryAfter = res.headers.get('Retry-After') ?? payload?.retryAfter
       const retryText = retryAfter ? ` Try again in ${retryAfter} seconds.` : ''
-      throw new Error(`Rate limit exceeded.${retryText}`)
+      throw new HttpError(`Rate limit exceeded.${retryText}`, res.status)
     }
     const message = typeof payload?.message === 'string'
       ? payload.message
       : typeof payload?.detail === 'string'
         ? payload.detail
         : `HTTP ${res.status}`
-    throw new Error(message)
+    throw new HttpError(message, res.status)
+  }
+  // Some backends report failure with a 200. Throw here so it is never cached.
+  if (payload == null || payload.status === 'error' || payload.error === true || payload.success === false) {
+    throw new Error(String(payload?.message ?? 'The stats API returned an empty response'))
   }
   return payload
+}
+
+/** GET with one shared cache entry per URL. The dashboard, unified profile and
+ *  detail pages read many of the same endpoints, often at the same moment. */
+export function getJson<T>(url: string): Promise<T> {
+  return queryClient.fetchQuery({
+    queryKey: ['http', url],
+    queryFn: () => requestJson(url),
+    staleTime: STATS_STALE_TIME,
+    retry: false, // the query that called this decides whether to retry
+  }) as Promise<T>
 }
 
 export async function fetchUnifiedEnvelope<T>(
@@ -68,15 +84,8 @@ export async function fetchUnifiedEnvelope<T>(
   const handle = username.trim()
   if (!handle) throw new Error('username required')
 
-  const envelope = await getJson(platformUrl(platform, handle, path, query)) as UnifiedEnvelope<T>
-  if (
-    envelope?.status === 'error'
-    || envelope?.error === true
-    || envelope?.success === false
-  ) {
-    throw new Error(String(envelope.message ?? `${platform} request failed`))
-  }
-  if (!envelope || !('data' in envelope)) {
+  const envelope = await getJson<UnifiedEnvelope<T>>(platformUrl(platform, handle, path, query))
+  if (!('data' in envelope)) {
     throw new Error(`${platform} returned no unified data`)
   }
   return envelope

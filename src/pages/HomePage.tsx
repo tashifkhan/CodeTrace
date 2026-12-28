@@ -9,7 +9,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import type { Platform, Usernames } from '../types/api'
 import { shareOrCopyUrl, splitAccounts } from '../lib/utils'
 import { getMyPublicProfile, savePrimaryProfileConfig, signInWithGoogle } from '../api/savedProfiles'
-import { usernamesToConfig } from '../lib/profileConfig'
+import { EMPTY_USERNAMES, usernamesToConfig } from '../lib/profileConfig'
 import { useAuth } from '../hooks/useAuth'
 import { SearchBar } from '../components/SearchBar'
 import { PlatformCard } from '../components/PlatformCard'
@@ -58,18 +58,10 @@ export function HomePage() {
     error: null,
   })
 
-  const usernames: Usernames | null =
-    isSubmitted && hasAnyQuery
-      ? {
-          github: query.github,
-          leetcode: query.leetcode,
-          codeforces: query.codeforces,
-          gfg: query.gfg,
-          codechef: query.codechef,
-          hackerrank: query.hackerrank,
-          tuf: query.tuf,
-        }
-      : null
+  const usernames = useMemo<Usernames | null>(
+    () => (isSubmitted && hasAnyQuery ? { ...EMPTY_USERNAMES, ...query } : null),
+    [isSubmitted, hasAnyQuery, query],
+  )
 
   const handleSearchAgain = () => {
     setIsSubmitted(false)

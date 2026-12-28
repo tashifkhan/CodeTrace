@@ -3,14 +3,12 @@
 // Components never call `fetch`/services directly — they consume these hooks,
 // which own the React Query keys, enable/disable logic, and aggregation.
 
-import { useMemo } from 'react'
-import { useQuery, useQueries } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
+import { useQuery, useQueries, type UseQueryResult } from '@tanstack/react-query'
 import type { Platform } from '../types/api'
 import type { UnifiedCard } from '../types/unified'
 import { fetchCard, ALL_PLATFORMS } from '../api/cards'
 import { splitAccounts } from '../lib/utils'
-
-const CARD_STALE_TIME = 45 * 60 * 1000
 
 /** Single platform unified card. */
 export function useCard(platform: Platform, username: string | undefined) {
@@ -18,7 +16,6 @@ export function useCard(platform: Platform, username: string | undefined) {
     queryKey: ['card', platform, username],
     queryFn: () => fetchCard(platform, username!),
     enabled: !!username,
-    staleTime: CARD_STALE_TIME,
   })
 }
 
@@ -35,7 +32,7 @@ export interface ProfileCard {
  * Fetch unified cards for every supplied account in parallel.
  * Accepts a partial `{ platform: usernames }` map where each value may hold
  * several comma-separated accounts; returns one entry per *account*, in
- * canonical platform order.
+ * canonical platform order. Memoize `usernames`: a new object rebuilds every row.
  */
 export function useProfileCards(usernames: Partial<Record<Platform, string>>) {
   const active = useMemo(
@@ -46,25 +43,33 @@ export function useProfileCards(usernames: Partial<Record<Platform, string>>) {
     [usernames],
   )
 
-  const results = useQueries({
+  // `combine` keeps the returned arrays identical between renders until a query
+  // changes, so everything memoized on `cards` or `loaded` stays memoized.
+  const combine = useCallback(
+    (results: UseQueryResult<UnifiedCard, Error>[]) => {
+      const cards: ProfileCard[] = active.map(({ platform, username }, i) => ({
+        platform,
+        username,
+        card: results[i]?.data,
+        isLoading: results[i]?.isLoading ?? false,
+        isError: results[i]?.isError ?? false,
+        error: results[i]?.error ?? null,
+      }))
+      return {
+        cards,
+        loaded: cards.flatMap((c) => (c.card ? [c.card] : [])),
+        isLoading: cards.some((c) => c.isLoading),
+        activeCount: active.length,
+      }
+    },
+    [active],
+  )
+
+  return useQueries({
     queries: active.map(({ platform, username }) => ({
       queryKey: ['card', platform, username],
       queryFn: () => fetchCard(platform, username),
-      staleTime: CARD_STALE_TIME,
     })),
+    combine,
   })
-
-  const cards: ProfileCard[] = active.map(({ platform, username }, i) => ({
-    platform,
-    username,
-    card: results[i]?.data,
-    isLoading: results[i]?.isLoading ?? false,
-    isError: results[i]?.isError ?? false,
-    error: (results[i]?.error as Error) ?? null,
-  }))
-
-  const isLoading = results.some((r) => r.isLoading)
-  const loaded = cards.filter((c) => c.card).map((c) => c.card!) as UnifiedCard[]
-
-  return { cards, loaded, isLoading, activeCount: active.length }
 }

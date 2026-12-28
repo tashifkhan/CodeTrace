@@ -17,6 +17,8 @@ export function PublicProfilePage() {
     queryKey: ['public-profile', profileUsername],
     queryFn: () => getPublicProfileByUsername(profileUsername),
     enabled: isSupabaseConfigured,
+    // Owners edit this and expect to see it, so keep it shorter than stats data.
+    staleTime: 5 * 60 * 1000,
   })
 
   if (!isSupabaseConfigured) {
