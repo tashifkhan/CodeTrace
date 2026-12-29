@@ -28,7 +28,7 @@ export function AppHeader({
   className,
 }: Props) {
   const [copied, setCopied] = useState(false)
-  const { user } = useAuth()
+  const { user, loadFailed } = useAuth()
 
   const handleShare = async () => {
     const url = shareUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
@@ -87,8 +87,9 @@ export function AppHeader({
               {copied ? <Check data-icon="inline-start" /> : <Share2 data-icon="inline-start" />}
               {copied ? 'copied' : 'share'}
             </Button>
-            {/* Auth entry point: account (userid + platform ids) when signed in, login otherwise */}
-            {user ? (
+            {/* Auth entry point: account (userid + platform ids) when signed in, login
+                when signed out, nothing when that is unknown */}
+            {loadFailed ? null : user ? (
               <Button
                 variant="ghost"
                 size="sm"

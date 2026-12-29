@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
 import { SeoHead } from '@/components/SeoHead'
 import { ArrowRight, Check, Copy, ExternalLink, Loader2, LogOut, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,8 +31,7 @@ import type { Usernames } from '@/types/api'
 export function AccountPage() {
   const navigate = useNavigate()
   const router = useRouter()
-  const queryClient = useQueryClient()
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, loadFailed } = useAuth()
   // Mounted at both /account and /onboarding, so read search loosely.
   const { next } = useSearch({ strict: false }) as { next?: string }
 
@@ -46,7 +44,8 @@ export function AccountPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (isLoading) return
+    // Redirecting on a load failure would drop the sign-in callback in the URL.
+    if (isLoading || loadFailed) return
     if (!user) {
       const returnTo = next ? `/account?next=${encodeURIComponent(next)}` : '/account'
       navigate({ to: '/login', search: { next: returnTo } })
@@ -72,7 +71,7 @@ export function AccountPage() {
         setLoaded(true)
       })
     return () => { cancelled = true }
-  }, [isLoading, user, next, navigate])
+  }, [isLoading, loadFailed, user, next, navigate])
 
   // ── Username form ────────────────────────────────────────────
   const [usernameError, setUsernameError] = useState<string | null>(null)
@@ -95,7 +94,6 @@ export function AccountPage() {
       await saveProfileUsername(username)
       setExistingUsername(normalized)
       setUsernameSaved(true)
-      queryClient.invalidateQueries({ queryKey: ['public-profile'] })
       // Came here mid-flow (e.g. from the dashboard save button)? Head back.
       if (next) router.history.push(next)
     } catch (err) {
@@ -119,7 +117,6 @@ export function AccountPage() {
     try {
       await savePrimaryProfileConfig(config)
       setHasSavedConfig(true)
-      queryClient.invalidateQueries({ queryKey: ['public-profile'] })
       if (existingUsername) {
         const url = `${window.location.origin}/${existingUsername}`
         await navigator.clipboard?.writeText(url).catch(() => undefined)
@@ -144,6 +141,20 @@ export function AccountPage() {
       setCopiedUrl(true)
       setTimeout(() => setCopiedUrl(false), 2000)
     } catch { /* clipboard blocked */ }
+  }
+
+  if (loadFailed) {
+    return (
+      <>
+        <SeoHead title="Account" />
+        <div className="px-4 py-12 md:px-8">
+          <div className="mx-auto max-w-3xl">
+            <AppHeader />
+            <p className="text-sm text-muted-foreground">Your account can't be shown until sign-in loads.</p>
+          </div>
+        </div>
+      </>
+    )
   }
 
   if (isLoading || !user || !loaded) {

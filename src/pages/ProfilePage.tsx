@@ -502,7 +502,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
   // ── Share ────────────────────────────────────────────────────
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, loadFailed } = useAuth()
   const [shareToast, setShareToast] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const [isSavingShort, setIsSavingShort] = useState(false)
 
@@ -1122,7 +1122,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
               icon: Link2,
               onClick: () => void handleShareLong(),
             },
-            user
+            ...(loadFailed ? [] : [user
               ? {
                   key: 'short',
                   label: 'save & copy short url',
@@ -1137,7 +1137,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                     to: '/login',
                     search: { next: `${window.location.pathname}${window.location.search}` },
                   }),
-                },
+                }]),
           ]}
         />
       )}
