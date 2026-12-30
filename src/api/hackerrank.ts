@@ -19,6 +19,7 @@ import type {
   UnifiedProfile,
   UnifiedStats,
 } from '../types/unified'
+import { mayRecover } from '../lib/queryClient'
 import { asNumber, fetchUnifiedEnvelope, windowUnifiedHeatmap } from './unifiedClient'
 
 type HackerRankStatsEnvelope = UnifiedEnvelope<UnifiedStats> & Partial<{
@@ -163,6 +164,7 @@ export async function fetchHackerRankDetail(username: string): Promise<HackerRan
 
   return {
     ...normalizeHackerRankStats(stats.value),
+    incomplete: [profileRes, contestRes, badgesRes].some((r) => r.status === 'rejected' && mayRecover(r.reason)),
     githubUrl: profileData?.data.social.github ?? profileData?.githubUrl ?? null,
     twitterUrl: profileData?.data.social.twitter ?? profileData?.twitterUrl ?? null,
     linkedinUrl: profileData?.data.social.linkedin ?? profileData?.linkedinUrl ?? null,

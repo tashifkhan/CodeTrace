@@ -1,6 +1,7 @@
 import type { CodeforcesData, CodeforcesDetailData, RatingPoint, UpcomingContest } from '../types/api'
 import type { UnifiedCard, UnifiedHeatmap } from '../types/unified'
 import { fetchCard } from './cards'
+import { isUpcomingContests } from './validate'
 import { PLATFORM_BASE, fetchUnifiedEnvelope, windowUnifiedHeatmap } from './unifiedClient'
 
 function ratingHistoryFromCard(card: UnifiedCard): RatingPoint[] {
@@ -48,6 +49,7 @@ function codeforcesFromCard(card: UnifiedCard, fallbackHandle: string): Codeforc
     contests_count: card.contests.count,
     solved_problems_count: card.stats.totalSolved,
     rating_history: ratingHistory,
+    incomplete: card.incomplete,
   }
 }
 
@@ -65,8 +67,10 @@ export async function fetchCodeforcesDetail(userid: string): Promise<CodeforcesD
 }
 
 export async function fetchUpcomingContests(): Promise<UpcomingContest[]> {
-  const data = await fetch(`${PLATFORM_BASE.codeforces}/contests/upcoming`).then(r => r.json())
-  return Array.isArray(data) ? data.slice(0, 5) : []
+  const data: unknown = await fetch(`${PLATFORM_BASE.codeforces}/contests/upcoming`).then(r => r.json())
+  // Throw rather than return an empty list, which would be cached as "none".
+  if (!isUpcomingContests(data)) throw new Error('Upcoming contests are unavailable')
+  return (data as UpcomingContest[]).slice(0, 5)
 }
 
 export async function fetchCodeforcesHeatmap(

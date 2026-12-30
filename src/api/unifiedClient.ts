@@ -1,5 +1,7 @@
 import type { Platform } from '../types/api'
 import type { UnifiedEnvelope, UnifiedHeatmap } from '../types/unified'
+import type { CardEndpoint } from './cards'
+import { unifiedCheck, type Check } from './validate'
 import { HttpError, STATS_STALE_TIME, queryClient } from '../lib/queryClient'
 
 const env = import.meta.env
@@ -81,7 +83,7 @@ class UnexpectedPayloadError extends Error {
  *  `isValid` runs before the body is cached, so a bad body is requested again
  *  next time. GitHub's /stats has two callers that read different fields, so a
  *  body is also checked when it comes from the other caller's request. */
-export async function getJson<T>(url: string, isValid: (payload: unknown) => boolean): Promise<T> {
+export async function getJson<T>(url: string, isValid: Check): Promise<T> {
   const queryKey = ['http', url]
   try {
     const payload = await queryClient.fetchQuery({
@@ -103,31 +105,19 @@ export async function getJson<T>(url: string, isValid: (payload: unknown) => boo
   }
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
-
-const hasUnifiedData = (payload: unknown) => isObject(payload) && isObject(payload.data)
-
 export async function fetchUnifiedEnvelope<T>(
   platform: Platform,
   username: string,
-  path = '',
+  endpoint: CardEndpoint,
   query?: Record<string, QueryValue>,
 ): Promise<UnifiedEnvelope<T>> {
   const handle = username.trim()
   if (!handle) throw new Error('username required')
 
-  return getJson<UnifiedEnvelope<T>>(platformUrl(platform, handle, path, query), hasUnifiedData)
-}
-
-export async function fetchUnifiedData<T>(
-  platform: Platform,
-  username: string,
-  path = '',
-  query?: Record<string, QueryValue>,
-): Promise<T> {
-  const envelope = await fetchUnifiedEnvelope<T>(platform, username, path, query)
-  return envelope.data
+  return getJson<UnifiedEnvelope<T>>(
+    platformUrl(platform, handle, endpoint, query),
+    unifiedCheck(platform, endpoint),
+  )
 }
 
 export function asNumber(value: unknown, fallback = 0) {
