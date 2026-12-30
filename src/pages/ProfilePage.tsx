@@ -14,6 +14,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { getMyPublicProfile, savePrimaryProfileConfig } from '@/api/savedProfiles'
 import { cn, shareOrCopyUrl, splitAccounts } from '@/lib/utils'
 import { EMPTY_USERNAMES, usernamesToConfig } from '@/lib/profileConfig'
+import { currentPath, shareUrl } from '@/lib/shareUrl'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -508,7 +509,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
 
   // Long URL — the current location, params and all.
   const handleShareLong = async () => {
-    const result = await shareOrCopyUrl(window.location.href, `${profileName} — CodeTrace`)
+    const result = await shareOrCopyUrl(shareUrl(), `${profileName} — CodeTrace`)
     if (result === 'copied') setShareToast({ text: 'Link copied', tone: 'success' })
     if (result === 'failed') setShareToast({ text: 'Copy failed', tone: 'error' })
   }
@@ -522,12 +523,12 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
       if (!profile) {
         navigate({
           to: '/account',
-          search: { next: `${window.location.pathname}${window.location.search}` },
+          search: { next: currentPath() },
         })
         return
       }
       await savePrimaryProfileConfig(usernamesToConfig(profileUsernames))
-      const url = `${window.location.origin}/${profile.username}`
+      const url = shareUrl(`/${profile.username}`, [])
       await navigator.clipboard?.writeText(url).catch(() => undefined)
       setShareToast({ text: `Short url copied · /${profile.username}`, tone: 'success' })
     } catch (err) {
@@ -1135,7 +1136,7 @@ export function ProfilePage({ usernames: savedUsernames, owner }: ProfilePagePro
                   icon: LogIn,
                   onClick: () => navigate({
                     to: '/login',
-                    search: { next: `${window.location.pathname}${window.location.search}` },
+                    search: { next: currentPath() },
                   }),
                 }]),
           ]}

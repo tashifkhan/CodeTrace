@@ -36,15 +36,6 @@ function toJson(config: ProfileConfig): Json {
   return config as Json
 }
 
-export async function signInWithGoogle(redirectTo = window.location.href) {
-  const client = await getSupabase()
-  const { error } = await client.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo },
-  })
-  if (error) throw error
-}
-
 export async function signOut() {
   const client = await getSupabase()
   const { error } = await client.auth.signOut()
