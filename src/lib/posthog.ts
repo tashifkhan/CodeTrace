@@ -1,14 +1,8 @@
-import { hasAuthCallback } from './supabase'
-
 // Analytics loads after the page has finished loading, so it never competes
 // with the app's own scripts and API calls. posthog sends the first pageview
-// when it starts.
+// when it starts. It records the page URL, which lib/supabase has already
+// cleared of sign-in tokens.
 async function start() {
-  // posthog records the page URL. Wait until the sign-in tokens are out of it.
-  if (hasAuthCallback()) {
-    setTimeout(() => void start(), 1000)
-    return
-  }
   try {
     const { default: posthog } = await import('posthog-js')
     posthog.init('phc_xxpoU7jHjt4nKAb4ygdiNwheukaBi7QvoAT4AsrdBcZC', {

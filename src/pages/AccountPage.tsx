@@ -45,7 +45,7 @@ export function AccountPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
-    // Redirecting on a load failure would drop the sign-in callback in the URL.
+    // On a load failure the visitor may still be signed in, so offer the reload here.
     if (isLoading || loadFailed) return
     if (!user) {
       const returnTo = next ? `/account?next=${encodeURIComponent(next)}` : '/account'
