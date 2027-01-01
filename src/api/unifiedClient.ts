@@ -1,5 +1,8 @@
 import type { Platform } from '../types/api'
 import type { UnifiedEnvelope, UnifiedHeatmap } from '../types/unified'
+import type { CardEndpoint } from './cards'
+import { unifiedCheck, type Check } from './validate'
+import { HttpError, STATS_STALE_TIME, queryClient } from '../lib/queryClient'
 
 const env = import.meta.env
 
@@ -40,56 +43,81 @@ export function platformUrl(
   return `${PLATFORM_BASE[platform]}/${handle}${suffix}${queryString(query)}`
 }
 
-async function getJson(url: string) {
+async function requestJson(url: string): Promise<unknown> {
   const res = await fetch(url)
   const payload = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 429) {
       const retryAfter = res.headers.get('Retry-After') ?? payload?.retryAfter
       const retryText = retryAfter ? ` Try again in ${retryAfter} seconds.` : ''
-      throw new Error(`Rate limit exceeded.${retryText}`)
+      throw new HttpError(`Rate limit exceeded.${retryText}`, res.status)
     }
     const message = typeof payload?.message === 'string'
       ? payload.message
       : typeof payload?.detail === 'string'
         ? payload.detail
         : `HTTP ${res.status}`
-    throw new Error(message)
+    throw new HttpError(message, res.status)
+  }
+  // Some backends report failure with a 200. Throw here so it is never cached.
+  if (payload == null || payload.status === 'error' || payload.error === true || payload.success === false) {
+    throw new Error(String(payload?.message ?? 'The stats API returned an empty response'))
   }
   return payload
+}
+
+/** The request worked but the body isn't what the caller can use. */
+class UnexpectedPayloadError extends Error {
+  readonly payload: unknown
+
+  constructor(payload: unknown) {
+    super('The stats API returned an unexpected response')
+    this.name = 'UnexpectedPayloadError'
+    this.payload = payload
+  }
+}
+
+/** GET with one shared cache entry per URL. The dashboard, unified profile and
+ *  detail pages read many of the same endpoints, often at the same moment.
+ *
+ *  `isValid` runs before the body is cached, so a bad body is requested again
+ *  next time. GitHub's /stats has two callers that read different fields, so a
+ *  body is also checked when it comes from the other caller's request. */
+export async function getJson<T>(url: string, isValid: Check): Promise<T> {
+  const queryKey = ['http', url]
+  try {
+    const payload = await queryClient.fetchQuery({
+      queryKey,
+      queryFn: async () => {
+        const body = await requestJson(url)
+        if (!isValid(body)) throw new UnexpectedPayloadError(body)
+        return body
+      },
+      staleTime: STATS_STALE_TIME,
+      retry: false, // the query that called this decides whether to retry
+    })
+    if (isValid(payload)) return payload as T
+    queryClient.removeQueries({ queryKey, exact: true })
+    throw new UnexpectedPayloadError(payload)
+  } catch (error) {
+    if (error instanceof UnexpectedPayloadError && isValid(error.payload)) return error.payload as T
+    throw error
+  }
 }
 
 export async function fetchUnifiedEnvelope<T>(
   platform: Platform,
   username: string,
-  path = '',
+  endpoint: CardEndpoint,
   query?: Record<string, QueryValue>,
 ): Promise<UnifiedEnvelope<T>> {
   const handle = username.trim()
   if (!handle) throw new Error('username required')
 
-  const envelope = await getJson(platformUrl(platform, handle, path, query)) as UnifiedEnvelope<T>
-  if (
-    envelope?.status === 'error'
-    || envelope?.error === true
-    || envelope?.success === false
-  ) {
-    throw new Error(String(envelope.message ?? `${platform} request failed`))
-  }
-  if (!envelope || !('data' in envelope)) {
-    throw new Error(`${platform} returned no unified data`)
-  }
-  return envelope
-}
-
-export async function fetchUnifiedData<T>(
-  platform: Platform,
-  username: string,
-  path = '',
-  query?: Record<string, QueryValue>,
-): Promise<T> {
-  const envelope = await fetchUnifiedEnvelope<T>(platform, username, path, query)
-  return envelope.data
+  return getJson<UnifiedEnvelope<T>>(
+    platformUrl(platform, handle, endpoint, query),
+    unifiedCheck(platform, endpoint),
+  )
 }
 
 export function asNumber(value: unknown, fallback = 0) {

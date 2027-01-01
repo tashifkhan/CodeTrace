@@ -1,18 +1,26 @@
 import type { GitHubFullData, GitHubDetailData, PinnedRepo, GitHubPR, OrgContribution, GitHubContributions } from '../types/api'
 import type { UnifiedCard } from '../types/unified'
 import { fetchCard } from './cards'
-import { PLATFORM_BASE } from './unifiedClient'
-
-const BASE = PLATFORM_BASE.github
+import { mayRecover, type MaybeIncomplete } from '../lib/queryClient'
+import { getJson, platformUrl } from './unifiedClient'
+import {
+  isContributions, isOrgs, isPinned, isProfileViews, isPullRequests, isStars, type Check,
+} from './validate'
 
 /** Fetch a legacy GitHub endpoint, tolerating failure so one broken
- *  sub-endpoint never blanks the whole profile page. */
-async function ghJSON<T>(path: string, fallback: T): Promise<T> {
+ *  sub-endpoint never blanks the whole profile page. `result` is marked
+ *  incomplete when the endpoint may work next time. */
+async function ghJSON<T>(
+  username: string,
+  path: string,
+  isValid: Check,
+  fallback: T,
+  result: MaybeIncomplete,
+): Promise<T> {
   try {
-    const res = await fetch(`${BASE}/${path}`)
-    if (!res.ok) return fallback
-    return (await res.json()) as T
-  } catch {
+    return await getJson<T>(platformUrl('github', username, path), isValid)
+  } catch (error) {
+    if (mayRecover(error)) result.incomplete = true
     return fallback
   }
 }
@@ -39,20 +47,22 @@ function githubFromCard(card: UnifiedCard): GitHubFullData {
 export async function fetchGitHubStats(username: string): Promise<GitHubFullData> {
   // The unified card carries commits/languages/heatmap but not pinned repos or
   // star totals, so pull those alongside it for the dashboard card.
+  const result: MaybeIncomplete = {}
   const [card, pinned, stars] = await Promise.all([
     fetchCard('github', username),
-    ghJSON<PinnedRepo[]>(`${username}/pinned`, []),
-    ghJSON<GitHubFullData['stars']>(`${username}/stars`, { total_stars: 0, repositories: [] }),
+    ghJSON<PinnedRepo[]>(username, 'pinned', isPinned, [], result),
+    ghJSON<GitHubFullData['stars']>(username, 'stars', isStars, { total_stars: 0, repositories: [] }, result),
   ])
 
   return {
     ...githubFromCard(card),
-    pinned: Array.isArray(pinned) ? pinned : [],
-    stars: stars && Array.isArray(stars.repositories) ? stars : { total_stars: 0, repositories: [] },
+    pinned,
+    stars,
+    incomplete: card.incomplete || result.incomplete,
   }
 }
 
-export interface GitHubEngineering {
+export interface GitHubEngineering extends MaybeIncomplete {
   prsTotal: number
   prsMerged: number
   prsOpen: number
@@ -63,31 +73,32 @@ export interface GitHubEngineering {
 /** Engineering figures the unified card doesn't carry (PRs, stars, orgs).
  *  The GitHub Stats API has no issues endpoint, so issues are not reported. */
 export async function fetchGitHubEngineering(username: string): Promise<GitHubEngineering> {
+  const result: MaybeIncomplete = {}
   const [prs, stars, orgs] = await Promise.all([
-    ghJSON<GitHubPR[]>(`${username}/prs`, []),
-    ghJSON<GitHubFullData['stars']>(`${username}/stars`, { total_stars: 0, repositories: [] }),
-    ghJSON<OrgContribution[]>(`${username}/org-contributions`, []),
+    ghJSON<GitHubPR[]>(username, 'prs', isPullRequests, [], result),
+    ghJSON<GitHubFullData['stars']>(username, 'stars', isStars, { total_stars: 0, repositories: [] }, result),
+    ghJSON<OrgContribution[]>(username, 'org-contributions', isOrgs, [], result),
   ])
-  const list = Array.isArray(prs) ? prs : []
   return {
-    prsTotal: list.length,
-    prsMerged: list.filter((p) => p.merged_at != null || p.state === 'merged').length,
-    prsOpen: list.filter((p) => p.state === 'open').length,
-    stars: stars?.total_stars ?? 0,
-    orgs: Array.isArray(orgs) ? orgs.length : 0,
+    ...result,
+    prsTotal: prs.length,
+    prsMerged: prs.filter((p) => p.merged_at != null || p.state === 'merged').length,
+    prsOpen: prs.filter((p) => p.state === 'open').length,
+    stars: stars.total_stars,
+    orgs: orgs.length,
   }
 }
 
 export async function fetchGitHubDetail(username: string): Promise<GitHubDetailData> {
-  const base = await fetchGitHubStats(username)
-
   // Pull the development-platform detail the unified card doesn't carry.
-  // (pinned + stars already came through `fetchGitHubStats` above.)
-  const [prs, orgContributions, profileViews, statsRaw] = await Promise.all([
-    ghJSON<GitHubPR[]>(`${username}/prs`, []),
-    ghJSON<OrgContribution[]>(`${username}/org-contributions`, []),
-    ghJSON<{ views: number }>(`${username}/profile-views`, { views: 0 }),
-    ghJSON<GitHubContributions | null>(`${username}/stats`, null),
+  // (pinned + stars come through `fetchGitHubStats`.)
+  const result: MaybeIncomplete = {}
+  const [base, prs, orgContributions, profileViews, statsRaw] = await Promise.all([
+    fetchGitHubStats(username),
+    ghJSON<GitHubPR[]>(username, 'prs', isPullRequests, [], result),
+    ghJSON<OrgContribution[]>(username, 'org-contributions', isOrgs, [], result),
+    ghJSON<{ views: number }>(username, 'profile-views', isProfileViews, { views: 0 }, result),
+    ghJSON<GitHubContributions | null>(username, 'stats', isContributions, null, result),
   ])
 
   // Year-keyed contribution calendar (drives the per-year heatmap + year selector).
@@ -103,9 +114,10 @@ export async function fetchGitHubDetail(username: string): Promise<GitHubDetailD
 
   return {
     ...base,
-    prs: Array.isArray(prs) ? prs : [],
-    orgContributions: Array.isArray(orgContributions) ? orgContributions : [],
-    profileViews: profileViews?.views ?? 0,
+    incomplete: base.incomplete || result.incomplete,
+    prs,
+    orgContributions,
+    profileViews: profileViews.views,
     contributions,
   }
 }

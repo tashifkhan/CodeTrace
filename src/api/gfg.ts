@@ -7,7 +7,7 @@ export async function fetchGFGStats(username: string): Promise<GFGData> {
   const envelope = await fetchUnifiedEnvelope<UnifiedStats>('gfg', username, 'stats')
   const difficulty = envelope.data.byDifficulty ?? {}
   return {
-    totalProblemsSolved: envelope.data.totalSolved,
+    totalProblemsSolved: envelope.data.totalSolved ?? 0,
     School: asNumber(difficulty.school),
     Basic: asNumber(difficulty.basic),
     Easy: asNumber(difficulty.easy),
@@ -19,6 +19,7 @@ export async function fetchGFGStats(username: string): Promise<GFGData> {
 export async function fetchGFGProfile(username: string): Promise<GFGProfileData> {
   const card = await fetchCard('gfg', username)
   return {
+    incomplete: card.incomplete,
     userName: card.profile.username ?? card.username ?? username,
     profilePicture: card.profile.avatar ?? '',
     institute: card.profile.institution ?? '',

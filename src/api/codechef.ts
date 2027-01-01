@@ -15,6 +15,7 @@ function ratingColor(rating: number) {
 export async function fetchCodeChefStats(username: string): Promise<CodeChefProfileData> {
   const card = await fetchCard('codechef', username)
   return {
+    incomplete: card.incomplete,
     handle: card.profile.username ?? card.username ?? username,
     profile: {
       profile: card.profile.avatar,
